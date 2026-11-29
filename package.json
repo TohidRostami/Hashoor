@@ -9,6 +9,7 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
+    "db:apply": "tsx scripts/apply-schema.ts",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "make-admin": "tsx scripts/make-admin.ts",

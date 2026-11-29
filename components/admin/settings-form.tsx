@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   HeroImagesManager,
   type HeroImageItem,
@@ -27,12 +26,6 @@ export function SettingsForm({
   heroImages: HeroImageDTO[];
 }) {
   const router = useRouter();
-  const [emailLoginEnabled, setEmailLoginEnabled] = useState(
-    settings.emailLoginEnabled,
-  );
-  const [smsLoginEnabled, setSmsLoginEnabled] = useState(
-    settings.smsLoginEnabled,
-  );
   const [standardShippingCost, setStandardShippingCost] = useState(
     settings.standardShippingCost.toString(),
   );
@@ -51,8 +44,6 @@ export function SettingsForm({
     setError(null);
 
     const result = await updateSiteSettings({
-      emailLoginEnabled,
-      smsLoginEnabled,
       standardShippingCost: Number(standardShippingCost) || 0,
       freeShippingThreshold: freeShippingThreshold
         ? Number(freeShippingThreshold)
@@ -86,36 +77,6 @@ export function SettingsForm({
           onChange={setHeroImages}
           uploadAction={uploadHeroImage}
         />
-      </div>
-
-      <div className="flex flex-col gap-5 rounded-lg border border-border p-6">
-        <div>
-          <h2 className="text-sm font-medium">روش‌های ورود</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            هرکدام را که می‌خواهید در صفحه‌ی ورود نمایش داده شود، فعال نگه
-            دارید.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm">ورود با ایمیل و رمز عبور</p>
-          </div>
-          <Switch
-            checked={emailLoginEnabled}
-            onCheckedChange={setEmailLoginEnabled}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm">ورود با پیامک (کد یک‌بار مصرف)</p>
-          </div>
-          <Switch
-            checked={smsLoginEnabled}
-            onCheckedChange={setSmsLoginEnabled}
-          />
-        </div>
       </div>
 
       <div className="flex flex-col gap-5 rounded-lg border border-border p-6">

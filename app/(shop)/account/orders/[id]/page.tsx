@@ -1,142 +1,183 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import Image from "next/image";
-import { headers } from "next/headers";
-import { redirect, notFound } from "next/navigation";
-import { ChevronLeft, MapPin, Package } from "lucide-react";
-
-import { auth } from "@/lib/auth";
-import { getOrderForCustomer } from "@/lib/queries/orders";
-import { ORDER_STATUS_LABELS, ORDER_STATUS_TONE } from "@/lib/order-status";
-import { formatToman, toPersianDigits } from "@/lib/format";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProductPlaceholder } from "@/components/shared/product-placeholder";
 import { formatJalali } from "@/lib/date";
-import { cn } from "@/lib/utils";
+import { formatToman, toPersianDigits } from "@/lib/format";
+import { ORDER_STATUS_LABELS, ORDER_STATUS_PILL } from "@/lib/order-status";
+import { getOrderForCustomer } from "@/lib/queries/orders";
+import { requireUser } from "@/lib/session";
+import {
+  SHIPPING_COLLECT_LABEL,
+  shippingMethodLabel,
+  shippingMethodTitle,
+} from "@/lib/shipping-methods";
 
-export default async function CustomerOrderDetailPage({
+export const metadata: Metadata = {
+  title: "جزئیات سفارش",
+  robots: { index: false },
+};
+
+export default async function OrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login?redirect=/account/orders");
-
   const { id } = await params;
+  const session = await requireUser(`/account/orders/${id}`);
   const order = await getOrderForCustomer(id, session.user.id);
-  // Same 404 for "doesn't exist" and "belongs to someone else" — no way
-  // to tell the two apart from the outside.
   if (!order) notFound();
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link
-        href="/account/orders"
-        className="flex w-fit items-center gap-1 text-sm font-semibold text-black transition-colors hover:text-brand-accent-2"
-      >
-        <ChevronLeft className="size-4 rotate-180" />
-        بازگشت به سفارش‌ها
-      </Link>
-
-      {/* Order number, date, status */}
-      <div className="rounded-[20px] border border-border bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-base font-extrabold">سفارش {order.orderNumber}</div>
-            <div className="mt-1 text-[12.5px] text-black">{formatJalali(order.createdAt)}</div>
-          </div>
-          <span
-            className={cn(
-              "whitespace-nowrap rounded-full px-3 py-1.5 text-[11.5px] font-bold",
-              ORDER_STATUS_TONE[order.status]
-            )}
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Link
+            href="/account/orders"
+            className="text-xs text-muted-foreground hover:text-ink"
           >
-            {ORDER_STATUS_LABELS[order.status] ?? order.status}
+            → سفارش‌های من
+          </Link>
+          <h1 className="text-[clamp(22px,3vw,30px)] font-normal">
+            سفارش{" "}
+            <span className="font-nums">
+              {toPersianDigits(order.orderNumber)}
+            </span>
+          </h1>
+          <span className="text-xs text-muted-foreground">
+            ثبت‌شده در {formatJalali(order.createdAt)}
           </span>
         </div>
+        <span
+          className={`rounded-full px-3.5 py-1.5 text-xs ${ORDER_STATUS_PILL[order.status] ?? "bg-sand"}`}
+        >
+          {ORDER_STATUS_LABELS[order.status] ?? order.status}
+        </span>
       </div>
 
-      {/* Shipping address */}
-      <div className="rounded-[20px] border border-border bg-surface p-6">
-        <div className="mb-4 flex items-center gap-2 text-base font-extrabold">
-          <MapPin className="size-4.5 text-brand" />
-          آدرس ارسال
-        </div>
-        <div className="flex flex-col gap-1.5 text-sm">
-          <div className="font-bold">{order.address.fullName}</div>
-          <div className="text-black" dir="ltr">
-            {order.address.phone}
-          </div>
-          <div className="text-black">
-            {order.address.province}، {order.address.city}
-          </div>
-          <div className="text-black">{order.address.addressLine}</div>
-        </div>
-      </div>
+      {order.status === "PENDING_PAYMENT" && (
+        <p className="rounded-md bg-sand px-4 py-3 text-[13px] leading-8 text-body">
+          پرداخت این سفارش هنوز تأیید نشده است. اگر مبلغ از حساب شما کسر شده، تا
+          چند دقیقه دیگر وضعیت به‌روز می‌شود؛ در غیر این صورت سفارش خودکار لغو
+          می‌شود.
+        </p>
+      )}
 
-      {/* Line items */}
-      <div className="rounded-[20px] border border-border bg-surface p-6">
-        <div className="mb-4 text-base font-extrabold">اقلام سفارش</div>
-        <div className="flex flex-col gap-3">
-          {order.items.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-border p-4"
-            >
-              <div className="relative flex h-[58px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-sunken">
-                {item.image ? (
-                  <Image src={item.image} alt={item.name} fill sizes="58px" className="object-cover" />
-                ) : (
-                  <Package className="size-6 text-black" strokeWidth={1.5} />
-                )}
-              </div>
-
-              <div className="min-w-[130px] flex-1">
-                {item.productSlug ? (
-                  <Link
-                    href={`/products/${item.productSlug}`}
-                    className="text-sm font-bold transition-colors hover:text-brand-accent-2"
-                  >
-                    {item.name}
-                  </Link>
-                ) : (
-                  <div className="text-sm font-bold">{item.name}</div>
-                )}
-                <div className="mt-1 text-[11.5px] text-black">
-                  {item.color ?? "—"} / {item.size ?? "—"} · تعداد: {toPersianDigits(item.quantity)}
-                </div>
-              </div>
-
-              <div className="text-sm font-extrabold">{formatToman(item.price * item.quantity)}</div>
+      <div className="flex flex-col rounded-lg border border-[#e2dace] bg-white">
+        {order.items.map((i) => (
+          <div
+            key={i.id}
+            className="flex items-center gap-4 border-b border-hairline p-4 last:border-b-0"
+          >
+            <div className="relative h-[84px] w-[68px] shrink-0 overflow-hidden rounded-sm bg-sand">
+              {i.image ? (
+                <Image
+                  src={i.image}
+                  alt=""
+                  fill
+                  sizes="68px"
+                  className="object-cover"
+                />
+              ) : (
+                <ProductPlaceholder />
+              )}
             </div>
-          ))}
-        </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {i.productSlug ? (
+                <Link
+                  href={`/products/${i.productSlug}`}
+                  className="text-sm font-medium hover:underline"
+                >
+                  {i.name}
+                </Link>
+              ) : (
+                <span className="text-sm font-medium">{i.name}</span>
+              )}
+              <span className="text-xs text-muted-foreground">
+                {[
+                  i.color && `رنگ: ${i.color}`,
+                  i.size && `سایز: ${toPersianDigits(i.size)}`,
+                  `${toPersianDigits(i.quantity)} عدد`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </div>
+            <span className="text-sm">{formatToman(i.price * i.quantity)}</span>
+          </div>
+        ))}
       </div>
 
-      {/* Price breakdown */}
-      <div className="rounded-[20px] border border-border bg-surface p-6">
-        <div className="mb-4 text-base font-extrabold">جزئیات پرداخت</div>
-        <div className="flex flex-col gap-2.5 text-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-black">جمع جزء</span>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+        {order.address && (
+          <div className="flex flex-col gap-2 rounded-lg border border-[#e2dace] bg-white p-5 text-[13px] leading-[2]">
+            <b className="text-sm font-semibold">آدرس تحویل</b>
+            <span>
+              {order.address.fullName} ·{" "}
+              <span className="font-nums">
+                {toPersianDigits(order.address.phone)}
+              </span>
+            </span>
+            <span className="text-body">
+              {order.address.province}، {order.address.city}،{" "}
+              {order.address.addressLine}
+            </span>
+            <span className="text-muted-foreground">
+              کد پستی {toPersianDigits(order.address.postalCode)}
+            </span>
+            {shippingMethodLabel(order.shippingMethod) && (
+              <span className="mt-1 border-t border-hairline pt-2">
+                روش ارسال:{" "}
+                <b className="font-medium">
+                  {shippingMethodLabel(order.shippingMethod)}
+                </b>
+              </span>
+            )}
+          </div>
+        )}
+        <div className="flex flex-col gap-2.5 rounded-lg border border-[#e2dace] bg-white p-5 text-[13px]">
+          <b className="text-sm font-semibold">خلاصه پرداخت</b>
+          <div className="flex justify-between">
+            <span className="text-body">جمع کالاها</span>
             <span>{formatToman(order.subtotal)}</span>
           </div>
-
           {order.discountAmount > 0 && (
-            <div className="flex items-center justify-between text-success">
-              <span>تخفیف{order.discountCode ? ` (${order.discountCode.code})` : ""}</span>
+            <div className="flex justify-between text-sale">
+              <span>
+                تخفیف{order.discountCode ? ` (${order.discountCode})` : ""}
+              </span>
               <span>−{formatToman(order.discountAmount)}</span>
             </div>
           )}
-
-          <div className="flex items-center justify-between">
-            <span className="text-black">هزینه ارسال</span>
-            <span>{order.shippingCost > 0 ? formatToman(order.shippingCost) : "رایگان"}</span>
+          <div className="flex justify-between">
+            <span className="text-body">هزینه ارسال</span>
+            <span>
+              {order.shippingMethod
+                ? SHIPPING_COLLECT_LABEL
+                : order.shippingCost === 0
+                  ? "رایگان"
+                  : formatToman(order.shippingCost)}
+            </span>
           </div>
-
-          <div className="mt-1 flex items-center justify-between border-t border-border pt-3 text-base font-extrabold">
-            <span>مبلغ نهایی</span>
+          <div className="flex justify-between border-t border-hairline pt-2.5 text-[15px] font-semibold">
+            <span>مبلغ کل</span>
             <span>{formatToman(order.total)}</span>
           </div>
+          {order.shippingMethod && (
+            <span className="text-xs leading-6 text-muted-foreground">
+              کرایه‌ی ارسال با {shippingMethodTitle(order.shippingMethod)} در
+              این مبلغ نیست و هنگام تحویل مرسوله پرداخت می‌شود.
+            </span>
+          )}
+          {order.paymentRefId && (
+            <span className="text-xs text-muted-foreground">
+              کد پیگیری بانک:{" "}
+              <span className="font-nums">{order.paymentRefId}</span>
+            </span>
+          )}
         </div>
       </div>
-    </div>
+    </>
   );
 }

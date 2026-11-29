@@ -40,19 +40,21 @@ function toLocalFormat(e164Phone: string): string {
   return digits.startsWith("0") ? digits : `0${digits}`;
 }
 
-async function sendViaSmsIr(
+type VerifyParam = { name: string; value: string };
+
+/** One POST to sms.ir's template ("verify") endpoint — shared by OTP and notification SMS. */
+async function postVerify(
   phoneNumber: string,
-  code: string,
+  templateId: number,
+  parameters: VerifyParam[],
 ): Promise<SendOtpResult> {
   const apiKey = process.env.SMSIR_API_KEY!;
-  const templateId = Number(process.env.SMSIR_VERIFY_TEMPLATE_ID);
-  // Must exactly match the variable name used inside the template's
-  // #...# placeholder in the sms.ir panel (defaults to "code").
-  const paramName = process.env.SMSIR_VERIFY_PARAM_NAME || "code";
 
   try {
     const res = await fetch(`${SMSIR_BASE_URL}/v1/send/verify/`, {
       method: "POST",
+      // Never let a slow provider hang a request.
+      signal: AbortSignal.timeout(10_000),
       headers: {
         "X-API-KEY": apiKey,
         Accept: "application/json",
@@ -61,7 +63,7 @@ async function sendViaSmsIr(
       body: JSON.stringify({
         mobile: toLocalFormat(phoneNumber),
         templateId,
-        parameters: [{ name: paramName, value: code }],
+        parameters,
       }),
     });
 
@@ -69,11 +71,11 @@ async function sendViaSmsIr(
       const errorBody = (await res.json().catch(() => null)) as {
         message?: string;
       } | null;
-      // Logged server-side for debugging, but the code itself is never
-      // included, and the caller only ever sees a plain success/failure
-      // boolean.
+      // Logged server-side for debugging. Parameter values (codes, names,
+      // amounts) are never included, and the caller only ever sees a plain
+      // success/failure boolean.
       console.error(
-        `[sms.ir] send failed — HTTP ${res.status}: ${errorBody?.message ?? "unknown error"}`,
+        `[sms.ir] send failed (template ${templateId}) — HTTP ${res.status}: ${errorBody?.message ?? "unknown error"}`,
       );
       return { success: false };
     }
@@ -87,13 +89,64 @@ async function sendViaSmsIr(
   }
 }
 
+async function sendViaSmsIr(
+  phoneNumber: string,
+  code: string,
+): Promise<SendOtpResult> {
+  const templateId = Number(process.env.SMSIR_VERIFY_TEMPLATE_ID);
+  // Must exactly match the variable name used inside the template's
+  // #...# placeholder in the sms.ir panel (defaults to "code").
+  const paramName = process.env.SMSIR_VERIFY_PARAM_NAME || "code";
+  return postVerify(phoneNumber, templateId, [
+    { name: paramName, value: code },
+  ]);
+}
+
+/**
+ * Sends any approved sms.ir template (order confirmations etc.).
+ * `parameters[].name` must match the #...# variables of that template
+ * character for character (case-sensitive).
+ */
+export async function sendTemplateSms(
+  phoneNumber: string,
+  templateId: number,
+  parameters: VerifyParam[],
+): Promise<SendOtpResult> {
+  if (!process.env.SMSIR_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      console.error(
+        "[sms.ir] SMSIR_API_KEY is not set — notification SMS not sent.",
+      );
+      return { success: false };
+    }
+    console.log(
+      `[SMS · DEV MODE] → ${phoneNumber}: template ${templateId}`,
+      parameters,
+    );
+    return { success: true };
+  }
+  if (!Number.isInteger(templateId) || templateId <= 0) {
+    console.error("[sms.ir] invalid template id for notification SMS.");
+    return { success: false };
+  }
+  return postVerify(phoneNumber, templateId, parameters);
+}
+
 export async function sendOtpSms(
   phoneNumber: string,
   code: string,
 ): Promise<SendOtpResult> {
   if (!isConfigured()) {
-    // Dev-mode fallback only — never reached once real credentials are
-    // set, so the code is never written anywhere once this is live.
+    // In production, fail CLOSED: reporting success (and printing the
+    // code into the server logs) would let anyone with log access sign in
+    // as any user.
+    if (process.env.NODE_ENV === "production") {
+      console.error(
+        "[sms.ir] SMSIR_API_KEY / SMSIR_VERIFY_TEMPLATE_ID are not set — cannot send OTP in production.",
+      );
+      return { success: false };
+    }
+    // Local development only: print the code instead of sending an SMS.
     console.log(`[SMS · DEV MODE] → ${phoneNumber}: کد ${code}`);
     return { success: true };
   }

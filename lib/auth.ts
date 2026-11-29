@@ -1,10 +1,51 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { phoneNumber } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 
 import { prisma } from "@/lib/db";
 import { sendOtpSms } from "@/lib/sms";
+import {
+  createSecureAuthParts,
+  type SecurityConfig,
+} from "@/lib/security/auth-guard";
+
+function csv(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function positiveInt(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * All sign-up / sign-in security (proof-of-work, rate limits, strict
+ * validation, disabled endpoints, DB hooks) is built in
+ * lib/security/auth-guard.ts and covered by automated tests there.
+ *
+ * Optional env vars (read at runtime, no rebuild needed):
+ *   AUTH_IP_HEADERS            header(s) carrying the visitor IP, e.g. "x-forwarded-for"
+ *   AUTH_TRUSTED_PROXIES       CIDR list of CDN/proxy ranges whose headers may be trusted
+ *   AUTH_SMS_GLOBAL_HOURLY_CAP max OTP SMS per hour across the whole site (default 200)
+ */
+export const securityConfig: SecurityConfig = {
+  // A getter: the Docker build has no .env, so this must be read per request.
+  secret: () => process.env.BETTER_AUTH_SECRET,
+  production: process.env.NODE_ENV === "production",
+  sendOtp: sendOtpSms,
+  // Leave unset until you've confirmed which header carries the real visitor
+  // IP behind your CDN. Setting it switches the per-IP limits on.
+  ipHeaders: csv(process.env.AUTH_IP_HEADERS),
+  trustedProxies: csv(process.env.AUTH_TRUSTED_PROXIES),
+  limits: {
+    globalSmsPerHour: positiveInt(process.env.AUTH_SMS_GLOBAL_HOURLY_CAP, 200),
+  },
+};
+
+const { options, phonePlugin } = createSecureAuthParts(securityConfig);
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "sqlite" }),
@@ -12,12 +53,9 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
 
   // Two live domains (haashor.com is canonical, haashor.ir 301-redirects
-  // to it at the Caddy layer — see the deploy kit's Caddyfile) both
-  // still need to be trusted here, since a browser sitting on
-  // haashor.ir sends that as its Origin header on any request made
-  // *before* the redirect completes (e.g. a form submit racing the
-  // redirect, or a cached page). Without this, requests from whichever
-  // domain isn't `baseURL` fail with "Invalid origin".
+  // to it at the Caddy layer) both still need to be trusted here, since a
+  // browser sitting on haashor.ir sends that as its Origin header on any
+  // request made *before* the redirect completes.
   trustedOrigins: [
     "https://haashor.com",
     "https://www.haashor.com",
@@ -25,54 +63,10 @@ export const auth = betterAuth({
     "https://www.haashor.ir",
   ],
 
-  // Admin toggles which of these two the storefront actually shows —
-  // both stay configured here either way. See lib/queries/settings.ts.
-  emailAndPassword: {
-    enabled: true,
-    minPasswordLength: 8,
-  },
-
-  user: {
-    additionalFields: {
-      role: {
-        type: "string",
-        defaultValue: "CUSTOMER",
-        input: false, // never settable from the public sign-up request
-      },
-    },
-  },
-
-  session: {
-    expiresIn: 60 * 60 * 24 * 30, // 30 days
-    updateAge: 60 * 60 * 24,
-  },
-
-  rateLimit: {
-    enabled: true,
-    window: 60,
-    max: 20,
-  },
+  ...options,
 
   plugins: [
-    phoneNumber({
-      otpLength: 6,
-      expiresIn: 300, // 5 minutes
-      allowedAttempts: 3,
-      sendOTP: ({ phoneNumber, code }) => {
-        // Fire-and-forget on purpose — awaiting the SMS call here would
-        // slow down the response and can open a timing side-channel
-        // (Better Auth's own recommendation).
-        void sendOtpSms(phoneNumber, code);
-      },
-      signUpOnVerification: {
-        // Better Auth's core user model requires an email; people who
-        // sign up via phone get a non-routable placeholder they never
-        // see, and can add a real email later from their account page.
-        getTempEmail: (phoneNumber) =>
-          `${phoneNumber.replace(/[^\d]/g, "")}@hashor-phone.local`,
-        getTempName: (phoneNumber) => phoneNumber,
-      },
-    }),
+    phonePlugin,
     nextCookies(), // must stay last — see Better Auth's Next.js integration docs
   ],
 });

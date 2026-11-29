@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPayment } from "@/lib/payment";
+import { markOrderPaid } from "@/lib/order-notifications";
 
 /**
  * This is where a real gateway redirects back to (or posts server-to-
@@ -24,13 +25,19 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await verifyPayment(orderId, params);
+    // Mark the order paid here (and send the SMS) — idempotent, so it is
+    // safe even if the gateway calls this URL more than once.
+    if (result.success) await markOrderPaid(orderId, result.refId ?? "gateway");
     const status = result.success ? "success" : "failed";
     return NextResponse.redirect(
-      new URL(`/checkout/result?order=${orderId}&status=${status}`, request.url)
+      new URL(
+        `/checkout/result?order=${orderId}&status=${status}`,
+        request.url,
+      ),
     );
   } catch {
     return NextResponse.redirect(
-      new URL(`/checkout/result?order=${orderId}&status=failed`, request.url)
+      new URL(`/checkout/result?order=${orderId}&status=failed`, request.url),
     );
   }
 }

@@ -1,8 +1,10 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/session";
 import {
   validateDiscountCode,
+  type DiscountCartItem,
   type DiscountValidationResult,
 } from "@/lib/discount";
 
@@ -10,77 +12,63 @@ export type CartValidationItem = { productId: string; variantId: string };
 
 export type CartItemStatus = {
   variantId: string;
-  /** false if the product no longer exists, is unpublished, archived,
-   * or the specific variant itself was removed. */
+  /** false if the product no longer exists, is unpublished/archived, or
+   * the specific variant itself was removed. */
   available: boolean;
+  /** Current price straight from the database. */
   price: number;
-  /** Current stock for this exact variant. A product with no variants
-   * at all (see add-to-cart-form.tsx's placeholder-id convention) is
-   * always treated as unlimited, matching checkout's own logic. */
+  /** Current stock for this exact variant. A product with no variants is
+   * treated as unlimited, matching checkout. */
   stock: number;
   name: string;
 };
 
-const UNLIMITED_STOCK = Number.MAX_SAFE_INTEGER;
+const UNLIMITED_STOCK = 99;
 
+/** Re-checks a cart against the database: price, availability, stock. */
 export async function getCartItemsStatus(
   items: CartValidationItem[],
 ): Promise<CartItemStatus[]> {
-  if (items.length === 0) return [];
+  if (items.length === 0 || items.length > 60) return [];
 
-  const productIds = [...new Set(items.map((i) => i.productId))];
-  const products = (await prisma.product.findMany({
-    where: { id: { in: productIds } },
-    include: { variants: { select: { id: true, stock: true } } },
-  })) as unknown as {
-    id: string;
-    name: string;
-    price: number;
-    isPublished: boolean;
-    isArchived: boolean;
-    variants: { id: string; stock: number }[];
-  }[];
+  const products = await prisma.product.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.productId))] } },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      isPublished: true,
+      isArchived: true,
+      variants: { select: { id: true, stock: true } },
+    },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
 
-  const productById = new Map(products.map((p) => [p.id, p]));
+  return items.map((item): CartItemStatus => {
+    const product = byId.get(item.productId);
+    const gone = {
+      variantId: item.variantId,
+      available: false,
+      price: 0,
+      stock: 0,
+      name: product?.name ?? "",
+    };
+    if (!product || !product.isPublished || product.isArchived) return gone;
 
-  return items.map((item) => {
-    const product = productById.get(item.productId);
-
-    if (!product || !product.isPublished || product.isArchived) {
-      return {
-        variantId: item.variantId,
-        available: false,
-        price: 0,
-        stock: 0,
-        name: "",
-      };
+    if (product.variants.length === 0) {
+      // Placeholder-variant product (variantId === product.id): nothing to run out of.
+      return item.variantId === product.id
+        ? {
+            variantId: item.variantId,
+            available: true,
+            price: product.price,
+            stock: UNLIMITED_STOCK,
+            name: product.name,
+          }
+        : gone;
     }
-
-    const hasRealVariants = product.variants.length > 0;
-    if (!hasRealVariants) {
-      // No-variant product — item.variantId is really just product.id
-      // (see add-to-cart-form.tsx), so there's no specific variant row
-      // to look up or run out of.
-      return {
-        variantId: item.variantId,
-        available: true,
-        price: product.price,
-        stock: UNLIMITED_STOCK,
-        name: product.name,
-      };
-    }
-
     const variant = product.variants.find((v) => v.id === item.variantId);
-    if (!variant) {
-      return {
-        variantId: item.variantId,
-        available: false,
-        price: 0,
-        stock: 0,
-        name: product.name,
-      };
-    }
-
+    if (!variant) return gone;
     return {
       variantId: item.variantId,
       available: true,
@@ -91,12 +79,33 @@ export async function getCartItemsStatus(
   });
 }
 
-/** Thin action wrapper — the actual rules live in lib/discount.ts so
- * checkout's authoritative re-check can never drift out of sync with
- * what the cart previews here. */
+/**
+ * Thin wrapper — the rules live in lib/discount.ts, shared with checkout.
+ * Prices come from the database; the browser only says which products and
+ * how many. The signed-in customer (if any) decides whether a code meant for
+ * one person, or one they already used, applies.
+ */
 export async function applyDiscountCode(
   code: string,
-  subtotal: number,
+  items: DiscountCartItem[],
 ): Promise<DiscountValidationResult> {
-  return validateDiscountCode(code, subtotal);
+  if (typeof code !== "string" || code.length > 40) {
+    return { valid: false, error: "کد تخفیف معتبر نیست." };
+  }
+  if (!Array.isArray(items) || items.length === 0 || items.length > 60) {
+    return { valid: false, error: "سبد خرید خالی است." };
+  }
+  const clean: DiscountCartItem[] = [];
+  for (const i of items) {
+    if (typeof i?.productId !== "string" || i.productId.length > 64) {
+      return { valid: false, error: "سبد خرید نامعتبر است." };
+    }
+    if (!Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 100) {
+      return { valid: false, error: "سبد خرید نامعتبر است." };
+    }
+    clean.push({ productId: i.productId, quantity: i.quantity });
+  }
+
+  const session = await getSession();
+  return validateDiscountCode(code, clean, session?.user.id ?? null);
 }

@@ -1,25 +1,39 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
-import { CheckoutForm } from "@/components/shop/checkout-form";
+import { CheckoutFlow } from "@/components/shop/checkout-flow";
+import { requireUser } from "@/lib/session";
+import { listAddressesForUser } from "@/lib/queries/addresses";
+import { phoneToLocal } from "@/lib/format";
 
-export const metadata: Metadata = { title: "تسویه حساب" };
+export const metadata: Metadata = {
+  title: "تکمیل سفارش",
+  robots: { index: false },
+};
 
 export default async function CheckoutPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login?redirect=/checkout");
+  const session = await requireUser("/checkout");
+  const addresses = await listAddressesForUser(session.user.id);
 
-  const phone = (session.user as unknown as { phoneNumber?: string }).phoneNumber;
-  const isPlaceholderEmail = session.user.email.endsWith("@hashor-phone.local");
+  const user = session.user as typeof session.user & {
+    phoneNumber?: string | null;
+  };
+  // Accounts created by phone are named after the number until the customer edits it.
+  const name = /^[\d۰-۹+\s]+$/.test(user.name) ? "" : user.name;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-      <h1 className="mb-8 text-2xl font-bold sm:text-3xl">تسویه حساب</h1>
-      <CheckoutForm
-        defaultName={isPlaceholderEmail ? "" : session.user.name}
-        defaultPhone={phone ?? ""}
-      />
-    </div>
+    <CheckoutFlow
+      defaultName={name}
+      defaultPhone={user.phoneNumber ? phoneToLocal(user.phoneNumber) : ""}
+      addresses={addresses.map((a) => ({
+        id: a.id,
+        fullName: a.fullName,
+        phone: a.phone,
+        landline: a.landline ?? "",
+        province: a.province,
+        city: a.city,
+        postalCode: a.postalCode,
+        addressLine: a.addressLine,
+        isDefault: a.isDefault,
+      }))}
+    />
   );
 }

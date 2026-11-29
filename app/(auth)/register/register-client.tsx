@@ -1,17 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { EmailForm } from "@/components/shop/login-form";
+import { PhoneAuthForm } from "@/components/shop/phone-auth-form";
 
-export function RegisterClient() {
-  const router = useRouter();
-  return (
-    <EmailForm
-      mode="register"
-      onSuccess={() => {
-        router.push("/");
-        router.refresh();
-      }}
-    />
-  );
+export function RegisterClient({ redirectTo }: { redirectTo?: string }) {
+  return <PhoneAuthForm mode="register" redirectTo={redirectTo} />;
 }
