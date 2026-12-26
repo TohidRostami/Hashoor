@@ -50,11 +50,7 @@ export function AdminProductsPerPageSelect({ value }: { value: number }) {
         </SelectTrigger>
         <SelectContent>
           {PER_PAGE_OPTIONS.map((n) => (
-            <SelectItem
-              key={n}
-              value={String(n)}
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem key={n} value={String(n)} className="text-xs">
               <span className="">{toPersianDigits(n)}</span>
             </SelectItem>
           ))}

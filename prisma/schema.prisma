@@ -178,9 +178,10 @@ model Product {
   @@map("product")
 }
 
-// A product's colors are entered fresh on that product's own form (no
-// shared cross-product palette, unlike Size) — so this is scoped to one
-// product and cascade-deletes with it, the same as ProductImage.
+// A product's colors — and the sizes of each color (see ProductVariant) — are
+// entered fresh on that product's own form (no shared cross-product palette) —
+// so this is scoped to one product and cascade-deletes with it, the same as
+// ProductImage.
 model Color {
   id        String   @id @default(cuid())
   productId String
@@ -222,8 +223,20 @@ model ProductImage {
 model ProductVariant {
   id        String  @id @default(cuid())
   productId String
-  sizeId    String?
   colorId   String?
+  // The size belongs to THIS color of THIS product — the admin types it on
+  // the product's own form (there is no store-wide size list any more). One
+  // variant row = one (color, size) pair with its own stock.
+  sizeName  String?
+  // Optional note shown in the product's size guide ("دور سینه ۹۲ تا ۹۸").
+  sizeNote  String?
+  // Position of the size inside its color (S, M, L … in the order the admin
+  // entered them).
+  sortOrder Int     @default(0)
+  // LEGACY — the old store-wide size. Only read as a fallback for rows that
+  // `npm run db:migrate-sizes` has not copied into sizeName yet. New rows
+  // never set it. Safe to remove (with the Size model) once that script ran.
+  sizeId    String?
   stock     Int     @default(0)
   sku       String? @unique
   // optimistic locking: stock decrements should use WHERE version = X so
@@ -237,17 +250,17 @@ model ProductVariant {
 
   // One row per (color, size) combo per product — no duplicate stock
   // entries for the same combination.
-  @@unique([productId, sizeId, colorId])
+  @@unique([productId, colorId, sizeName])
   @@index([productId])
   @@index([sizeId])
   @@index([colorId])
   @@map("product_variant")
 }
 
-// Sizes are store-wide and admin-managed (see /admin/sizes) — created once,
-// then reusable across any future product, since different garment types
-// need different size sets (S/M/L for shirts, 38-46 for shoes, etc).
-// Colors, unlike sizes, are NOT shared this way — see the Color model.
+// LEGACY. Sizes used to be a store-wide list managed at /admin/sizes; they now
+// live on each product's color (ProductVariant.sizeName). This table is kept
+// only so existing data can be copied over by `npm run db:migrate-sizes` and so
+// old rows still display until then. Nothing writes to it any more.
 model Size {
   id          String   @id @default(cuid())
   name        String   @unique

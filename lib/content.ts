@@ -53,6 +53,11 @@ export type SiteConfig = {
   };
   categories: Category[];
   ui: Record<string, string>;
+  /** Texts on the checkout page's payment step. */
+  checkout: {
+    paymentTitle: string;
+    paymentText: string;
+  };
   seo: {
     defaultTitle: string;
     titleTemplate: string;
@@ -61,3 +66,6 @@ export type SiteConfig = {
 };
 
 export const siteConfig = siteConfigJson as SiteConfig;
+
+/** The shop's public web address, e.g. "https://haashor.com" (from content/site-config.json). */
+export const siteUrl = siteConfig.site.url;

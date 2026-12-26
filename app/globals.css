@@ -22,9 +22,9 @@
   --brand-accent: #584f48; /* Accent / Walnut */
   --brand-accent-2: #4b5979; /* Accent 2 / Dusty Blue */
   --brand-dark-blue: #1f2530;
-  --brand-light-blue:#779ACE;
-  --brand-cream-white:#F1ECE1;
-  --brand-taupe: #A89C8E;
+  --brand-light-blue: #779ace;
+  --brand-cream-white: #f1ece1;
+  --brand-taupe: #a89c8e;
   --brand-destructive: #a13b2a; /* Muted rust — matched to the warm palette */
 
   --background: var(--brand-background);
@@ -134,6 +134,33 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 6px);
+}
+
+/*
+ * Colour names used by the cart, checkout, payment-result, order-detail and
+ * sign-in components (ink / paper / sand / line / hairline / sale / body),
+ * and by the account area (surface / brand). They are aliases of the هاشور
+ * palette above, so changing a --brand-* colour recolours all of them. A class
+ * whose name isn't defined here generates no CSS at all — borders and
+ * backgrounds silently vanish — so define a name here before using it.
+ */
+@theme inline {
+  --color-ink: var(--brand-primary);
+  --color-paper: var(--brand-background);
+  --color-sand: var(--brand-surface);
+  --color-sand-3: var(--brand-taupe);
+  --color-hairline: var(--border);
+  --color-line: var(--input);
+  --color-sale: var(--brand-destructive);
+  --color-body: var(--brand-secondary);
+  --color-ink-muted: var(--brand-muted);
+
+  --color-surface: #ffffff;
+  --color-surface-sunken: var(--brand-surface);
+  --color-brand: var(--brand-accent-2);
+  --color-brand-hover: color-mix(in srgb, var(--brand-accent-2) 78%, black);
+
+  --font-wordmark: "Gowun Batang", ui-serif, Georgia, serif;
 }
 
 @layer base {

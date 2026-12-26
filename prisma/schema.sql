@@ -118,8 +118,11 @@ CREATE TABLE IF NOT EXISTS "product_image" (
 CREATE TABLE IF NOT EXISTS "product_variant" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "productId" TEXT NOT NULL,
-  "sizeId" TEXT,
   "colorId" TEXT,
+  "sizeName" TEXT,
+  "sizeNote" TEXT,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "sizeId" TEXT,
   "stock" INTEGER NOT NULL DEFAULT 0,
   "sku" TEXT,
   "version" INTEGER NOT NULL DEFAULT 0,
@@ -235,9 +238,32 @@ CREATE TABLE IF NOT EXISTS "discount_code" (
   "maxUses" INTEGER,
   "usedCount" INTEGER NOT NULL DEFAULT 0,
   "minOrderTotal" INTEGER,
+  "scope" TEXT NOT NULL DEFAULT 'ALL',
+  "targetUserId" TEXT,
+  "startsAt" DATETIME,
   "expiresAt" DATETIME,
   "isActive" BOOLEAN NOT NULL DEFAULT true,
-  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "discount_code_targetUserId_fkey" FOREIGN KEY ("targetUserId") REFERENCES "user" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "discount_code_product" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "discountCodeId" TEXT NOT NULL,
+  "productId" TEXT NOT NULL,
+  CONSTRAINT "discount_code_product_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "discount_code" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "discount_code_product_productId_fkey" FOREIGN KEY ("productId") REFERENCES "product" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "discount_redemption" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "discountCodeId" TEXT NOT NULL,
+  "userId" TEXT NOT NULL,
+  "orderId" TEXT NOT NULL,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "discount_redemption_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "discount_code" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "discount_redemption_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "discount_redemption_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "order" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS "site_setting" (
@@ -279,7 +305,7 @@ CREATE INDEX IF NOT EXISTS "color_productId_idx" ON "color"("productId");
 CREATE INDEX IF NOT EXISTS "product_image_productId_idx" ON "product_image"("productId");
 CREATE INDEX IF NOT EXISTS "product_image_colorId_idx" ON "product_image"("colorId");
 CREATE UNIQUE INDEX IF NOT EXISTS "product_variant_sku_key" ON "product_variant"("sku");
-CREATE UNIQUE INDEX IF NOT EXISTS "product_variant_productId_sizeId_colorId_key" ON "product_variant"("productId", "sizeId", "colorId");
+CREATE UNIQUE INDEX IF NOT EXISTS "product_variant_productId_colorId_sizeName_key" ON "product_variant"("productId", "colorId", "sizeName");
 CREATE INDEX IF NOT EXISTS "product_variant_productId_idx" ON "product_variant"("productId");
 CREATE INDEX IF NOT EXISTS "product_variant_sizeId_idx" ON "product_variant"("sizeId");
 CREATE INDEX IF NOT EXISTS "product_variant_colorId_idx" ON "product_variant"("colorId");
@@ -302,3 +328,9 @@ CREATE INDEX IF NOT EXISTS "order_item_productId_idx" ON "order_item"("productId
 CREATE INDEX IF NOT EXISTS "order_item_variantId_idx" ON "order_item"("variantId");
 CREATE UNIQUE INDEX IF NOT EXISTS "discount_code_code_key" ON "discount_code"("code");
 CREATE INDEX IF NOT EXISTS "discount_code_isActive_idx" ON "discount_code"("isActive");
+CREATE INDEX IF NOT EXISTS "discount_code_targetUserId_idx" ON "discount_code"("targetUserId");
+CREATE UNIQUE INDEX IF NOT EXISTS "discount_code_product_discountCodeId_productId_key" ON "discount_code_product"("discountCodeId", "productId");
+CREATE INDEX IF NOT EXISTS "discount_code_product_productId_idx" ON "discount_code_product"("productId");
+CREATE UNIQUE INDEX IF NOT EXISTS "discount_redemption_orderId_key" ON "discount_redemption"("orderId");
+CREATE UNIQUE INDEX IF NOT EXISTS "discount_redemption_discountCodeId_userId_key" ON "discount_redemption"("discountCodeId", "userId");
+CREATE INDEX IF NOT EXISTS "discount_redemption_userId_idx" ON "discount_redemption"("userId");

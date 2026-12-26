@@ -7,7 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  return <SelectPrimitive.Root data-slot="select" dir="rtl" {...props} />;
 }
 
 function SelectValue(
@@ -29,7 +29,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors",
+        "flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors cursor-pointer",
         "data-[size=default]:h-11 data-[size=sm]:h-9",
         "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40",
         "disabled:cursor-not-allowed disabled:opacity-50",
@@ -65,6 +65,7 @@ function SelectContent({
           className,
         )}
         {...props}
+        dir="rtl"
       >
         <SelectPrimitive.Viewport
           className={cn(
@@ -89,14 +90,14 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer items-center gap-2 rounded-sm py-2 ps-8 pe-2 text-sm outline-none select-none",
+        "relative justify-start flex w-full cursor-pointer items-center gap-2 rounded-sm py-2 ps-2 pe-2 text-sm outline-none select-none",
         "focus:bg-secondary focus:text-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
     >
-      <span className="absolute start-2 flex size-3.5 items-center justify-center">
+      <span className="absolute end-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
           <Check className="size-4" />
         </SelectPrimitive.ItemIndicator>

@@ -10,40 +10,21 @@
 // when the seal is clicked, which the eNamad verification page relies on.
 const ENAMAD_ID = "8049838";
 const ENAMAD_CODE = "gLppNxJ0t4QEfzQgxTiyTJUxHy3lVLGQ";
+const ENAMAD_URL = `https://trustseal.enamad.ir/?id=${ENAMAD_ID}&Code=${ENAMAD_CODE}`;
+const ENAMAD_IMAGE = "/enamad.png";
 
 export function EnamadSeal() {
   return (
-    <a
-      referrerPolicy="origin"
-      target="_blank"
-      href="https://trustseal.enamad.ir/?id=8049838&Code=gLppNxJ0t4QEfzQgxTiyTJUxHy3lVLGQ"
-    >
+    <a referrerPolicy="origin" target="_blank" href={ENAMAD_URL}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        referrerPolicy="origin"
-        src="https://trustseal.enamad.ir/logo.aspx?id=8049838&Code=gLppNxJ0t4QEfzQgxTiyTJUxHy3lVLGQ"
-        alt=""
+        src={ENAMAD_IMAGE}
+        alt="enamad"
+        loading="lazy"
+        decoding="async"
         style={{ cursor: "pointer" }}
         {...{ code: ENAMAD_CODE }}
       />
     </a>
   );
 }
-
-// <a
-//   referrerPolicy="origin"
-//   target="_blank"
-//   rel="noopener"
-//   href={`https://trustseal.enamad.ir/?id=${ENAMAD_ID}&Code=${ENAMAD_CODE}`}
-// >
-//   {/* eslint-disable-next-line @next/next/no-img-element */}
-//   <img
-//     referrerPolicy="origin"
-//     src={`https://trustseal.enamad.ir/logo.aspx?id=${ENAMAD_ID}&Code=${ENAMAD_CODE}`}
-//     alt="نماد اعتماد الکترونیکی"
-//     style={{ cursor: "pointer" }}
-//     // `code` isn't a standard <img> attribute, so TypeScript rejects it
-//     // as a plain prop; spreading it keeps it in the rendered HTML,
-//     // exactly as in the snippet eNamad issued.
-//     {...{ code: ENAMAD_CODE }}
-//   />
-// </a>

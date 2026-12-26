@@ -23,7 +23,8 @@ export async function requireAdmin() {
 /**
  * Admin or subAdmin — the relaxed gate for the smaller set of sections
  * subAdmin is allowed into: the admin layout itself, and the products,
- * categories, and sizes actions. Nothing else should ever use this.
+ * categories, sizes-of-a-product (part of the product form) and in-person sale
+ * actions. Nothing else should ever use this.
  */
 export async function requireAdminOrSubAdmin() {
   const session = await getSessionOrRedirect();

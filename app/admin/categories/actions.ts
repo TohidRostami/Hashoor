@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminOrSubAdmin } from "@/lib/require-admin";
 import { deleteFromArvan, keyFromUrl } from "@/lib/storage";
 import { processAndUploadImage, type UploadOutcome } from "@/lib/image-upload";
+import { toPersianDigits } from "@/lib/format";
 
 export type CategoryFormInput = {
   title: string;
@@ -54,17 +55,63 @@ export async function updateCategory(id: string, input: CategoryFormInput) {
   return { success: true as const };
 }
 
+function categoryInUseMessage(title: string, count?: number, archived = 0) {
+  const has =
+    count === undefined ? "محصول دارد" : `${toPersianDigits(count)} محصول دارد`;
+  let message = `دسته‌بندی «${title}» ${has} و حذف نمی‌شود. ابتدا محصولات آن را به دسته‌بندی دیگری منتقل کنید یا حذف کنید.`;
+  if (archived > 0) {
+    message += ` ${toPersianDigits(archived)} مورد از آن‌ها بایگانی‌شده است (سابقه‌ی سفارش دارد و حذف قطعی نمی‌شود)؛ آن‌ها را باید به دسته‌بندی دیگری منتقل کنید.`;
+  }
+  return message;
+}
+
 export async function deleteCategory(id: string) {
   await requireAdminOrSubAdmin();
+
   const existing = (await prisma.category.findUnique({ where: { id } })) as {
+    title: string;
     image: string | null;
   } | null;
-  if (existing?.image) {
+  if (!existing) {
+    return { error: "این دسته‌بندی پیدا نشد؛ شاید قبلاً حذف شده است." };
+  }
+
+  // محصول به دسته‌بندی وابسته است (onDelete: Restrict)؛ تا وقتی محصولی در
+  // آن هست حذفش ممکن نیست. قبل از هر کاری بررسی می‌کنیم تا خطای ۵۰۰ نگیریم.
+  const productCount = await prisma.product.count({
+    where: { categoryId: id },
+  });
+  if (productCount > 0) {
+    // محصولِ «حذف‌شده»ای که سابقه‌ی سفارش دارد فقط بایگانی می‌شود و هنوز به
+    // دسته وابسته است؛ جدا می‌شماریم تا پیام راه‌حل درست را بگوید.
+    const archivedCount = await prisma.product.count({
+      where: { categoryId: id, isArchived: true },
+    });
+    return {
+      error: categoryInUseMessage(existing.title, productCount, archivedCount),
+    };
+  }
+
+  try {
+    await prisma.category.delete({ where: { id } });
+  } catch (err) {
+    // P2003: همزمان با حذف، محصولی به این دسته اضافه شده است
+    if ((err as { code?: string }).code === "P2003") {
+      return { error: categoryInUseMessage(existing.title) };
+    }
+    throw err;
+  }
+
+  // عکس را فقط بعد از حذف موفق دسته پاک می‌کنیم؛ اگر حذف شکست بخورد،
+  // دسته با عکسی که دیگر وجود ندارد باقی نمی‌ماند.
+  if (existing.image) {
     const key = keyFromUrl(existing.image);
     if (key) await deleteFromArvan(key).catch(() => {});
   }
-  await prisma.category.delete({ where: { id } });
+
   revalidatePath("/admin/categories");
+  revalidatePath("/products");
+  revalidatePath("/");
   return { success: true as const };
 }
 

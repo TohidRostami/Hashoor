@@ -54,9 +54,9 @@ export function AddToCartForm({
     const seen = new Set<string>();
     const rows: { name: string; description: string | null }[] = [];
     for (const v of variantsForColor) {
-      if (!v.size || seen.has(v.size.name)) continue;
-      seen.add(v.size.name);
-      rows.push({ name: v.size.name, description: v.size.description });
+      if (!v.sizeName || seen.has(v.sizeName)) continue;
+      seen.add(v.sizeName);
+      rows.push({ name: v.sizeName, description: v.sizeNote });
     }
     return rows;
   }, [variantsForColor]);
@@ -72,7 +72,7 @@ export function AddToCartForm({
       slug: product.slug,
       name: product.name,
       price: product.price,
-      size: selectedVariant?.size?.name ?? null,
+      size: selectedVariant?.sizeName ?? null,
       color: selectedVariant?.color?.name ?? null,
       categorySlug: product.category.slug,
       image: colorImage?.url ?? product.images[0]?.url ?? null,
@@ -139,7 +139,7 @@ export function AddToCartForm({
                   key={v.id}
                   type="button"
                   disabled={isOut}
-                  title={v.size?.description ?? undefined}
+                  title={v.sizeNote ?? undefined}
                   onClick={() => setSelectedVariantId(v.id)}
                   className={cn(
                     "font-nums flex h-11 min-w-11 items-center justify-center rounded-md border px-3 text-sm transition-colors",
@@ -153,7 +153,7 @@ export function AddToCartForm({
                       "border-border hover:border-foreground/40",
                   )}
                 >
-                  {v.size?.name ?? "—"}
+                  {v.sizeName ?? "—"}
                 </button>
               );
             })}

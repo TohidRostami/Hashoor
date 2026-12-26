@@ -104,14 +104,14 @@ export function ProductsFilters({ categories }: ProductsFiltersProps) {
             <SelectValue placeholder="همه دسته بندی ها" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all" className="justify-end text-right text-xs">
+            <SelectItem value="all" className="text-xs">
               <span>همه دسته‌بندی‌ها</span>
             </SelectItem>
             {categories.map((category) => (
               <SelectItem
                 key={category.id}
                 value={category.slug}
-                className="justify-end text-right text-xs"
+                className="text-xs"
               >
                 <span>{category.title}</span>
               </SelectItem>
@@ -133,19 +133,13 @@ export function ProductsFilters({ categories }: ProductsFiltersProps) {
             <SelectValue placeholder="همه وضعیت‌ها" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all" className="justify-end text-right text-xs">
+            <SelectItem value="all" className="text-xs">
               <span>همه وضعیت‌ها</span>
             </SelectItem>
-            <SelectItem
-              value="published"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="published" className="text-xs">
               <span>منتشرشده</span>
             </SelectItem>
-            <SelectItem
-              value="draft"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="draft" className="text-xs">
               <span>پیش‌نویس</span>
             </SelectItem>
           </SelectContent>
@@ -165,16 +159,13 @@ export function ProductsFilters({ categories }: ProductsFiltersProps) {
             <SelectValue placeholder="همه محصولات" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all" className="justify-end text-right text-xs">
+            <SelectItem value="all" className="text-xs">
               <span>همه محصولات</span>
             </SelectItem>
-            <SelectItem value="true" className="justify-end text-right text-xs">
+            <SelectItem value="true" className="text-xs">
               <span>فقط محصولات ویژه</span>
             </SelectItem>
-            <SelectItem
-              value="false"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="false" className="text-xs">
               <span>غیر ویژه</span>
             </SelectItem>
           </SelectContent>
@@ -194,40 +185,22 @@ export function ProductsFilters({ categories }: ProductsFiltersProps) {
             <SelectValue placeholder="جدیدترین" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem
-              value="newest"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="newest" className="text-xs">
               <span>جدیدترین</span>
             </SelectItem>
-            <SelectItem
-              value="oldest"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="oldest" className="text-xs">
               <span>قدیمی‌ترین</span>
             </SelectItem>
-            <SelectItem
-              value="name-asc"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="name-asc" className="text-xs">
               <span>نام: الف تا ی</span>
             </SelectItem>
-            <SelectItem
-              value="name-desc"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="name-desc" className="text-xs">
               <span>نام: ی تا الف</span>
             </SelectItem>
-            <SelectItem
-              value="price-desc"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="price-desc" className="text-xs">
               <span>قیمت: زیاد به کم</span>
             </SelectItem>
-            <SelectItem
-              value="price-asc"
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem value="price-asc" className="text-xs">
               <span>قیمت: کم به زیاد</span>
             </SelectItem>
           </SelectContent>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdminOrSubAdmin } from "@/lib/require-admin";
 import { syncProductInStock } from "@/lib/inventory";
-import { generateOrderNumber } from "@/lib/payment";
+import { generateOrderNumber } from "@/lib/order-number";
 import {
   searchProductsForPos,
   searchCustomersForPos,

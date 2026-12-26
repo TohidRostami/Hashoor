@@ -9,8 +9,15 @@ import { HexColorPicker, HexColorInput } from "react-colorful";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import type { CategoryDTO, ProductDetailDTO, SizeDTO } from "@/lib/types";
+import type { CategoryDTO, ProductDetailDTO } from "@/lib/types";
 import {
   createProduct,
   updateProduct,
@@ -18,17 +25,33 @@ import {
   type ProductFormInput,
   type ColorGroupInput,
 } from "@/app/admin/products/actions";
-import { createSize } from "@/app/admin/sizes/actions";
 import { MultiImageUploader } from "@/components/admin/multi-image-uploader";
 import { slugify } from "@/lib/slug";
+import { normalizeFa } from "@/lib/search";
+
+// One size row of one color. `stock` stays a string while typing so the field
+// can be emptied; it is turned into a number on submit.
+type SizeRowState = {
+  key: string; // client-side only, for React keys — not persisted
+  name: string;
+  note: string;
+  stock: string;
+};
 
 type ColorGroupState = {
   key: string; // client-side only, for React keys — not persisted
   name: string;
   hexValue: string;
   images: string[];
-  variantStocks: Record<string, number>; // sizeId -> stock
+  sizes: SizeRowState[]; // this color's own sizes — not shared with other colors/products
+  sizeDraft: string; // text in the "add size" box
+  sizeNotice: string | null; // message under the "add size" box
 };
+
+const MAX_SIZE_NAME_LENGTH = 30;
+
+// "m" and "M", or "۴۲" and "42", count as the same size.
+const sizeKey = (name: string) => normalizeFa(name).toLowerCase();
 
 function newColorGroup(): ColorGroupState {
   return {
@@ -36,17 +59,17 @@ function newColorGroup(): ColorGroupState {
     name: "",
     hexValue: "#000000",
     images: [],
-    variantStocks: {},
+    sizes: [],
+    sizeDraft: "",
+    sizeNotice: null,
   };
 }
 
 export function ProductForm({
   categories,
-  sizes: initialSizes,
   product,
 }: {
   categories: CategoryDTO[];
-  sizes: SizeDTO[];
   product?: ProductDetailDTO;
 }) {
   const router = useRouter();
@@ -67,23 +90,21 @@ export function ProductForm({
   const [isFeatured, setIsFeatured] = useState(product?.isFeatured ?? false);
   const [isNew, setIsNew] = useState(product?.isNew ?? false);
 
-  // Sizes are still a store-wide list — extended in place here if the
-  // admin creates a new one, so every color block immediately shows it.
-  const [sizes, setSizes] = useState(initialSizes);
-
-  // Each color the product comes in — its own name/hex, its own
-  // size+stock checklist, and its own photos.
+  // Each color the product comes in — its own name/hex, its own sizes
+  // (each with its stock), and its own photos.
   const [colorGroups, setColorGroups] = useState<ColorGroupState[]>(() => {
     if (!product) return [newColorGroup()];
     if (product.colors.length === 0) return [newColorGroup()];
 
     return product.colors.map((c) => {
-      const variantStocks: Record<string, number> = {};
-      product.variants
-        .filter((v) => v.colorId === c.id)
-        .forEach((v) => {
-          if (v.sizeId) variantStocks[v.sizeId] = v.stock;
-        });
+      const sizes: SizeRowState[] = product.variants
+        .filter((v) => v.colorId === c.id && v.sizeName)
+        .map((v) => ({
+          key: v.id,
+          name: v.sizeName ?? "",
+          note: v.sizeNote ?? "",
+          stock: String(v.stock),
+        }));
       const images = product.images
         .filter((img) => img.colorId === c.id)
         .map((img) => img.url);
@@ -92,16 +113,12 @@ export function ProductForm({
         name: c.name,
         hexValue: c.hexValue ?? "#000000",
         images,
-        variantStocks,
+        sizes,
+        sizeDraft: "",
+        sizeNotice: null,
       };
     });
   });
-
-  const [newSizeOpen, setNewSizeOpen] = useState(false);
-  const [newSizeName, setNewSizeName] = useState("");
-  const [newSizeDesc, setNewSizeDesc] = useState("");
-  const [newSizeLoading, setNewSizeLoading] = useState(false);
-  const [newSizeError, setNewSizeError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,30 +137,109 @@ export function ProductForm({
     );
   }
 
-  function toggleGroupSize(
+  function updateSizeRow(
     groupIndex: number,
-    sizeId: string,
-    checked: boolean,
+    rowKey: string,
+    patch: Partial<SizeRowState>,
   ) {
+    setColorGroups((prev) =>
+      prev.map((g, i) =>
+        i === groupIndex
+          ? {
+              ...g,
+              sizes: g.sizes.map((r) =>
+                r.key === rowKey ? { ...r, ...patch } : r,
+              ),
+              sizeNotice: null,
+            }
+          : g,
+      ),
+    );
+  }
+
+  function removeSizeRow(groupIndex: number, rowKey: string) {
+    setColorGroups((prev) =>
+      prev.map((g, i) =>
+        i === groupIndex
+          ? {
+              ...g,
+              sizes: g.sizes.filter((r) => r.key !== rowKey),
+              sizeNotice: null,
+            }
+          : g,
+      ),
+    );
+  }
+
+  /** Adds the size(s) typed in the "add size" box. Several can be typed at
+   * once, separated by a comma (، or ,) or a new line: "S، M، L". */
+  function addSizesFromDraft(groupIndex: number) {
     setColorGroups((prev) =>
       prev.map((g, i) => {
         if (i !== groupIndex) return g;
-        const stocks = { ...g.variantStocks };
-        if (checked) stocks[sizeId] = stocks[sizeId] ?? 0;
-        else delete stocks[sizeId];
-        return { ...g, variantStocks: stocks };
+
+        const names = g.sizeDraft
+          .split(/[,،\n]+/)
+          .map((n) => n.trim())
+          .filter(Boolean);
+        if (names.length === 0) return g;
+
+        const taken = new Set(g.sizes.map((r) => sizeKey(r.name)));
+        const added: SizeRowState[] = [];
+        const skipped: string[] = [];
+        for (const n of names) {
+          if (n.length > MAX_SIZE_NAME_LENGTH) {
+            return {
+              ...g,
+              sizeNotice: `نام سایز نباید بیشتر از ${MAX_SIZE_NAME_LENGTH} حرف باشد.`,
+            };
+          }
+          const k = sizeKey(n);
+          if (taken.has(k)) {
+            skipped.push(n);
+            continue;
+          }
+          taken.add(k);
+          added.push({
+            key: crypto.randomUUID(),
+            name: n,
+            note: "",
+            stock: "0",
+          });
+        }
+
+        return {
+          ...g,
+          sizes: [...g.sizes, ...added],
+          sizeDraft: added.length > 0 ? "" : g.sizeDraft,
+          sizeNotice: skipped.length
+            ? `سایز ${skipped.map((n) => `«${n}»`).join("، ")} از قبل برای این رنگ ثبت شده است.`
+            : null,
+        };
       }),
     );
   }
 
-  function updateGroupStock(groupIndex: number, sizeId: string, stock: number) {
-    setColorGroups((prev) =>
-      prev.map((g, i) =>
-        i === groupIndex
-          ? { ...g, variantStocks: { ...g.variantStocks, [sizeId]: stock } }
+  /** Copies the size names and notes (not the stock) of another color. */
+  function copySizesFrom(targetIndex: number, sourceIndex: number) {
+    setColorGroups((prev) => {
+      const source = prev[sourceIndex];
+      if (!source) return prev;
+      return prev.map((g, i) =>
+        i === targetIndex
+          ? {
+              ...g,
+              sizes: source.sizes.map((r) => ({
+                key: crypto.randomUUID(),
+                name: r.name,
+                note: r.note,
+                stock: "0",
+              })),
+              sizeNotice: null,
+            }
           : g,
-      ),
-    );
+      );
+    });
   }
 
   function addColorGroup() {
@@ -154,30 +250,24 @@ export function ProductForm({
     setColorGroups((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function handleAddSize() {
-    if (!newSizeName.trim()) return;
-    setNewSizeLoading(true);
-    setNewSizeError(null);
-
-    const result = await createSize({
-      name: newSizeName,
-      description: newSizeDesc,
-      sortOrder: sizes.length + 1,
-    });
-
-    setNewSizeLoading(false);
-    if ("error" in result) {
-      setNewSizeError(result.error);
-      return;
-    }
-
-    setSizes((prev) => [...prev, result.size]);
-    toast.success(
-      `سایز «${result.size.name}» ساخته شد — از این به بعد برای همه رنگ‌ها در دسترس است`,
+  /** "Copy the sizes of …" shortcut for a color that has none yet — offers the
+   * nearest other color that has some, so the same sizes aren't retyped. */
+  function renderCopySizes(index: number) {
+    const sourceIndex = colorGroups
+      .map((_, i) => i)
+      .filter((i) => i !== index && colorGroups[i].sizes.length > 0)
+      .sort((a, b) => Math.abs(a - index) - Math.abs(b - index))[0];
+    if (sourceIndex === undefined) return null;
+    const source = colorGroups[sourceIndex];
+    return (
+      <button
+        type="button"
+        onClick={() => copySizesFrom(index, sourceIndex)}
+        className="self-start text-xs text-accent-2 transition-colors hover:underline"
+      >
+        کپی سایزهای «{source.name.trim() || `مدل ${sourceIndex + 1}`}»
+      </button>
     );
-    setNewSizeName("");
-    setNewSizeDesc("");
-    setNewSizeOpen(false);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -189,9 +279,10 @@ export function ProductForm({
       name: g.name,
       hexValue: g.hexValue,
       images: g.images,
-      sizes: Object.entries(g.variantStocks).map(([sizeId, stock]) => ({
-        sizeId,
-        stock,
+      sizes: g.sizes.map((r) => ({
+        name: r.name,
+        note: r.note.trim() || null,
+        stock: Number(r.stock),
       })),
     }));
 
@@ -258,19 +349,18 @@ export function ProductForm({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="category">دسته‌بندی</Label>
-            <select
-              id="category"
-              required
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="h-11 rounded-md border border-input bg-background px-3.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+            <Select value={categoryId} onValueChange={setCategoryId} required>
+              <SelectTrigger id="category" className="w-full" dir="rtl">
+                <SelectValue placeholder="دسته‌بندی را انتخاب کنید" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id} className="text-xs">
+                    <span>{c.title}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -339,8 +429,8 @@ export function ProductForm({
         </div>
       </div>
 
-      {/* Color / variant blocks — full width, since each one now carries
-          its own picker, size checklist, and image uploader. */}
+      {/* Color / variant blocks — full width, since each one carries its own
+          picker, its own sizes + stock, and image uploader. */}
       <div className="flex flex-col gap-5">
         <div>
           <h2 className="text-sm font-medium">
@@ -348,7 +438,8 @@ export function ProductForm({
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             برای هر رنگی که این محصول در آن موجود است، یک مدل جداگانه اضافه
-            کنید.
+            کنید. سایزها و موجودی را هم داخل همان رنگ بنویسید — هر رنگ سایزهای
+            مخصوص خودش را دارد.
           </p>
         </div>
 
@@ -396,9 +487,9 @@ export function ProductForm({
 
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`color-name-${group.key}`}>نام رنگ</Label>
+                  <Label htmlFor={`color-name-${index}`}>نام رنگ</Label>
                   <Input
-                    id={`color-name-${group.key}`}
+                    id={`color-name-${index}`}
                     required
                     placeholder="مثلاً قرمز، سرمه‌ای، طوسی روشن"
                     value={group.name}
@@ -410,57 +501,121 @@ export function ProductForm({
                 </div>
 
                 <div className="flex flex-col gap-2.5">
-                  <Label>سایز و موجودی این رنگ</Label>
+                  <Label htmlFor={`size-draft-${index}`}>
+                    سایز و موجودی این رنگ
+                  </Label>
 
-                  {sizes.length === 0 && (
+                  {group.sizes.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <div className="hidden grid-cols-[7rem_5rem_1fr_2rem] gap-2 px-0.5 text-xs text-muted-foreground sm:grid">
+                        <span>سایز</span>
+                        <span>موجودی</span>
+                        <span>توضیح / ابعاد (اختیاری)</span>
+                        <span />
+                      </div>
+                      {group.sizes.map((row) => (
+                        <div
+                          key={row.key}
+                          className="grid grid-cols-[1fr_5rem_2rem] items-center gap-2 sm:grid-cols-[7rem_5rem_1fr_2rem]"
+                        >
+                          <Input
+                            aria-label="نام سایز"
+                            required
+                            maxLength={MAX_SIZE_NAME_LENGTH}
+                            value={row.name}
+                            onChange={(e) =>
+                              updateSizeRow(index, row.key, {
+                                name: e.target.value,
+                              })
+                            }
+                            className="h-9 font-nums"
+                          />
+                          <Input
+                            aria-label={`موجودی سایز ${row.name}`}
+                            type="number"
+                            dir="ltr"
+                            min={0}
+                            step={1}
+                            value={row.stock}
+                            onChange={(e) =>
+                              updateSizeRow(index, row.key, {
+                                stock: e.target.value,
+                              })
+                            }
+                            className="h-9 px-1 text-center appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          />
+                          <Input
+                            aria-label={`توضیح سایز ${row.name}`}
+                            placeholder="توضیح / ابعاد (اختیاری)"
+                            maxLength={120}
+                            value={row.note}
+                            onChange={(e) =>
+                              updateSizeRow(index, row.key, {
+                                note: e.target.value,
+                              })
+                            }
+                            className="order-last col-span-full h-9 sm:order-none sm:col-span-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeSizeRow(index, row.key)}
+                            aria-label={`حذف سایز ${row.name}`}
+                            className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={`size-draft-${index}`}
+                      placeholder="نام سایز — مثلاً M یا ۴۲"
+                      value={group.sizeDraft}
+                      onChange={(e) =>
+                        updateGroup(index, {
+                          sizeDraft: e.target.value,
+                          sizeNotice: null,
+                        })
+                      }
+                      onKeyDown={(e) => {
+                        // Enter adds the size instead of submitting the whole form.
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addSizesFromDraft(index);
+                        }
+                      }}
+                      className="h-9 max-w-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => addSizesFromDraft(index)}
+                      disabled={!group.sizeDraft.trim()}
+                    >
+                      <Plus className="size-3.5" />
+                      افزودن سایز
+                    </Button>
+                  </div>
+
+                  {group.sizeNotice ? (
+                    <p className="text-xs text-destructive">
+                      {group.sizeNotice}
+                    </p>
+                  ) : (
                     <p className="text-xs text-muted-foreground">
-                      هنوز سایزی ساخته نشده — اولین سایز را پایین بسازید.
+                      {group.sizes.length === 0
+                        ? "هنوز سایزی برای این رنگ ثبت نشده. "
+                        : ""}
+                      برای افزودن چند سایز با هم، آن‌ها را با ویرگول جدا کنید:
+                      S، M، L
                     </p>
                   )}
 
-                  <div className="flex flex-col gap-2.5">
-                    {sizes.map((s) => {
-                      const checked = s.id in group.variantStocks;
-                      return (
-                        <div key={s.id} className="flex items-center gap-3">
-                          <label className="flex min-w-0 items-center gap-2.5 text-sm">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) =>
-                                toggleGroupSize(index, s.id, e.target.checked)
-                              }
-                              className="size-4 shrink-0 rounded-sm border-input accent-foreground"
-                            />
-                            <span className="shrink-0 font-nums font-medium">
-                              {s.name}
-                            </span>
-                            {s.description && (
-                              <span className="min-w-0 truncate text-xs text-muted-foreground">
-                                {s.description}
-                              </span>
-                            )}
-                          </label>
-                          {checked && (
-                            <Input
-                              type="number"
-                              dir="ltr"
-                              min={0}
-                              value={group.variantStocks[s.id]}
-                              onChange={(e) =>
-                                updateGroupStock(
-                                  index,
-                                  s.id,
-                                  Number(e.target.value),
-                                )
-                              }
-                              className="h-8 w-16 shrink-0 px-1 text-center appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {group.sizes.length === 0 && renderCopySizes(index)}
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -475,54 +630,6 @@ export function ProductForm({
             </div>
           </div>
         ))}
-
-        {newSizeOpen ? (
-          <div className="flex flex-col gap-3 rounded-md border border-dashed border-border p-4">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Input
-                autoFocus
-                placeholder="نام سایز — مثلاً M یا 42"
-                value={newSizeName}
-                onChange={(e) => setNewSizeName(e.target.value)}
-              />
-              <Input
-                placeholder="توضیح/ابعاد (اختیاری)"
-                value={newSizeDesc}
-                onChange={(e) => setNewSizeDesc(e.target.value)}
-              />
-            </div>
-            {newSizeError && (
-              <p className="text-xs text-destructive">{newSizeError}</p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleAddSize}
-                disabled={newSizeLoading || !newSizeName.trim()}
-              >
-                {newSizeLoading ? "در حال ساخت..." : "افزودن سایز"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setNewSizeOpen(false)}
-              >
-                انصراف
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setNewSizeOpen(true)}
-            className="flex items-center gap-1.5 self-start text-sm text-accent-2 transition-colors hover:underline"
-          >
-            <Plus className="size-3.5" />
-            افزودن سایز جدید (برای همه رنگ‌ها)
-          </button>
-        )}
 
         <button
           type="button"

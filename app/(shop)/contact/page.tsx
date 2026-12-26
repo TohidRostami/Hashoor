@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Mail, Phone, MapPin, Clock, Navigation } from "lucide-react";
+import { Mail, Phone, MapPin, Clock, Navigation, CircleUserRound } from "lucide-react";
 import { siteConfig } from "@/lib/content";
-
+import { FaInstagram, FaTelegram, FaWhatsapp } from "react-icons/fa";
+const { social } = siteConfig;
 export const metadata: Metadata = {
   title: "تماس با ما",
   description: `راه‌های ارتباط با فروشگاه ${siteConfig.site.name}.`,
@@ -35,6 +36,12 @@ const ROWS = [
   },
 ];
 
+ const socialLinks = [
+    { href: social.instagram, label: "اینستاگرام", Icon: FaInstagram },
+    { href: social.telegram, label: "تلگرام", Icon: FaTelegram },
+    { href: social.whatsapp, label: "تلگرام", Icon: FaWhatsapp },
+  ].filter((s) => s.href);
+
 export default function ContactPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 lg:px-8">
@@ -67,6 +74,30 @@ export default function ContactPage() {
             </div>
           </div>
         ))}
+        <div className="flex items-center gap-4 py-5">
+            <CircleUserRound
+              className="size-5 shrink-0 text-black"
+              strokeWidth={1.6}
+            />
+            <div>
+              <p className="text-xs text-muted-foreground">
+                با ما در ارتباط باشید در
+              </p>
+              <div className="flex gap-2.5">
+                {socialLinks.map(({ href, label, Icon }) => (
+                  <a
+                    href={href}
+                    dir="ltr"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-foreground hover:underline p-2"
+                  >
+                    <Icon className="size-6" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
       </div>
     </div>
   );

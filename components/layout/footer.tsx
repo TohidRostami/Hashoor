@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ShieldCheck, Truck, RotateCcw } from "lucide-react";
-import { FaInstagram, FaTelegram } from "react-icons/fa";
+import { FaInstagram, FaTelegram, FaWhatsapp } from "react-icons/fa";
 import { Logo, WhiteLogo } from "@/components/shared/logo";
 import { Separator } from "@/components/ui/separator";
 import { siteConfig } from "@/lib/content";
@@ -35,6 +35,12 @@ export function SiteFooter() {
                 className="text-white underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 <FaTelegram size={30} />
+              </Link>
+              <Link
+                href={siteConfig.social.whatsapp}
+                className="text-white underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                <FaWhatsapp size={30} />
               </Link>
               <EnamadSeal />
             </div>

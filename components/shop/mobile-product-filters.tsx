@@ -70,11 +70,7 @@ export function MobileProductFilters({
               همه دسته‌بندی‌ها
             </SelectItem>
             {categories.map((c) => (
-              <SelectItem
-                key={c.slug}
-                value={c.slug}
-                className="justify-end text-right text-xs"
-              >
+              <SelectItem key={c.slug} value={c.slug} className="text-xs">
                 {c.title}
               </SelectItem>
             ))}
@@ -98,11 +94,7 @@ export function MobileProductFilters({
           </SelectTrigger>
           <SelectContent>
             {sorts.map((s) => (
-              <SelectItem
-                key={s.value}
-                value={s.value}
-                className="justify-end text-right text-xs"
-              >
+              <SelectItem key={s.value} value={s.value} className="text-xs">
                 {s.label}
               </SelectItem>
             ))}

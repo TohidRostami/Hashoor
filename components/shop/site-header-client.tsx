@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Menu,
-  ShoppingBag,
-  User,
-  BrickWallShield,
-  ChevronDown,
-} from "lucide-react";
+import { Menu, ShoppingBag, User, BrickWallShield } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -18,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useCartCount } from "@/lib/store/cart";
 import { useSession } from "@/lib/auth-client";
 import type { CategoryDTO } from "@/lib/types";
+import { CategoryMegaMenu } from "../shop/category-mega-menu";
 import { SearchDialog } from "../shop/search-dialog";
 import { ShopMobileNav } from "../shop/shop-mobile-nav";
 
@@ -27,7 +22,6 @@ export function SiteHeaderClient({
   categories: CategoryDTO[];
 }) {
   const [open, setOpen] = useState(false);
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const cartCount = useCartCount();
   const { data: session } = useSession();
   const [mounted, setMounted] = useState(false);
@@ -70,37 +64,11 @@ export function SiteHeaderClient({
         >
           {siteConfig.nav.main.map((item) =>
             item.label === "دسته بندی محصولات" ? (
-              <div key={item.href} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsCategoryOpen((prev) => !prev)}
-                  className="flex items-center gap-1 text-sm text-foreground/80 transition-colors hover:text-foreground"
-                  aria-expanded={isCategoryOpen}
-                >
-                  {item.label}
-                  <ChevronDown
-                    className={cn(
-                      "size-3.5 transition-transform duration-200",
-                      isCategoryOpen && "rotate-180",
-                    )}
-                  />
-                </button>
-
-                {isCategoryOpen && (
-                  <div className="absolute start-0 top-full z-50 mt-2 min-w-56 rounded-lg border border-border bg-popover p-2 shadow-md">
-                    {categories.map((cat) => (
-                      <Link
-                        key={cat.slug}
-                        href={`/products/category/${cat.slug}`}
-                        onClick={() => setIsCategoryOpen(false)}
-                        className="block rounded-md px-3 py-2 text-sm text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground"
-                      >
-                        {cat.title}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <CategoryMegaMenu
+                key={item.href}
+                label={item.label}
+                categories={categories}
+              />
             ) : (
               <Link
                 key={item.href}

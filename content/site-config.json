@@ -31,17 +31,17 @@
     "radius": "0.375rem"
   },
   "contact": {
-    "phone": "021-00000000",
+    "phone": "09113525318",
     "mobile": "0912-000-0000",
     "email": "info@hashor.ir",
-    "address": "تهران، خیابان نمونه، پلاک ۰",
+    "address": "مازندران، ساری، خیابان پیام نور، نبش پیام نور ۹",
     "mapUrl": "https://maps.app.goo.gl/QKrxhKi6em3n756Z7",
-    "workingHours": "شنبه تا پنج‌شنبه، ۹ تا ۱۸"
+    "workingHours": "شنبه تا پنج‌شنبه، ۱۰ تا ۲۲"
   },
   "social": {
     "instagram": "https://instagram.com/hashor_sari",
-    "telegram": "https://t.me/hashor_sari",
-    "whatsapp": ""
+    "telegram": "https://t.me/+989113525318",
+    "whatsapp": "https://wa.me/989113525318"
   },
   "nav": {
     "main": [
@@ -159,6 +159,10 @@
     "login": "ورود",
     "account": "حساب کاربری",
     "search": "جستجو در هاشور"
+  },
+  "checkout": {
+    "paymentTitle": "پرداخت آنلاین با کارت بانکی",
+    "paymentText": "پس از تأیید سفارش، به درگاه امن بانکی منتقل می‌شوید. هزینهٔ ارسال (پس‌کرایه) هنگام تحویل به پیک پرداخت می‌شود."
   },
   "seo": {
     "defaultTitle": "هاشور | فروشگاه پوشاک مردانه",

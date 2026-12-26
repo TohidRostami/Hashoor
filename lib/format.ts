@@ -22,7 +22,7 @@ const LATIN_DIGITS: Record<string, string> = {
 };
 
 /** The reverse of toPersianDigits — used before parsing user-typed input, since a Persian keyboard often produces Persian digits. */
-function toLatinDigits(input: string): string {
+export function toLatinDigits(input: string): string {
   return input.replace(/[۰-۹]/g, (digit) => LATIN_DIGITS[digit]);
 }
 
@@ -49,4 +49,20 @@ export function normalizeIranPhone(input: string): string {
   if (digits.startsWith("98")) return `+${digits}`;
   if (digits.startsWith("0")) return `+98${digits.slice(1)}`;
   return `+98${digits}`;
+}
+
+/**
+ * The reverse of normalizeIranPhone: "+989121234567" → "09121234567", the
+ * way people write and read a mobile number. Accepts any input
+ * normalizeIranPhone accepts (Persian digits, "98912…", "912…").
+ */
+export function phoneToLocal(input: string): string {
+  const digits = toLatinDigits(input).replace(/\D/g, "");
+  if (digits.startsWith("98")) return `0${digits.slice(2)}`;
+  return digits.startsWith("0") ? digits : `0${digits}`;
+}
+
+/** True for a valid Iranian mobile number (09 + 9 digits), in any common spelling. */
+export function isIranMobile(input: string): boolean {
+  return /^09\d{9}$/.test(phoneToLocal(input));
 }

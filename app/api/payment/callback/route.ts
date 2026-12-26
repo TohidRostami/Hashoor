@@ -1,43 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyPayment } from "@/lib/payment";
+import { prisma } from "@/lib/db";
+import { siteOrigin, verifyPayment } from "@/lib/payment";
 import { markOrderPaid } from "@/lib/order-notifications";
+import { failPendingOrder } from "@/lib/orders/lifecycle";
 
 /**
- * This is where a real gateway redirects back to (or posts server-to-
- * server) once PAYMENT_GATEWAY_MERCHANT_ID is set and lib/payment/index.ts
- * has a real verifyPayment() implementation — set this exact URL as the
- * "callback" / "redirect" URL in the gateway's dashboard:
+ * Where the bank sends the customer back after paying (or giving up). Set this
+ * exact address as the callback in the gateway panel (it is also what
+ * initiatePayment() sends with each request):
  *
- *   {NEXT_PUBLIC_SITE_URL}/api/payment/callback
+ *   {BETTER_AUTH_URL}/api/payment/callback
  *
- * Until then this route isn't reached — checkout uses the local
- * /checkout/payment-simulator instead. Query-param names below
- * (orderId, authority/refId, status) are guesses shaped after common
- * Iranian gateways; adjust to match whichever one is actually connected.
+ * ZarinPal appends ?Authority=…&Status=OK|NOK. The order is found by that
+ * authority (saved on the order as gatewayRef when the payment was opened), and
+ * the amount that is verified is the one stored on the order — nothing the
+ * browser sends decides what counts as paid.
+ *
+ * Safe to call repeatedly: markOrderPaid() is idempotent, so a refresh, a
+ * double click or the "check again" link on the result page never double-uses
+ * a discount or sends a second SMS.
  */
 export async function GET(request: NextRequest) {
-  const params = Object.fromEntries(request.nextUrl.searchParams.entries());
-  const orderId = params.orderId ?? params.order_id;
+  const params = request.nextUrl.searchParams;
+  const authority = params.get("Authority") ?? params.get("authority");
+  const status = params.get("Status") ?? params.get("status") ?? undefined;
 
-  if (!orderId) {
-    return NextResponse.redirect(new URL("/checkout/result", request.url));
+  // Redirect to the PUBLIC address, not request.url: behind the CDN / nginx the
+  // latter is the container's own http://localhost:3000.
+  const resultUrl = (orderId?: string) =>
+    NextResponse.redirect(
+      new URL(
+        orderId
+          ? `/checkout/result?order=${encodeURIComponent(orderId)}`
+          : "/checkout/result",
+        siteOrigin(),
+      ),
+    );
+
+  if (!authority || authority.length > 100) return resultUrl();
+
+  const order = await prisma.order.findFirst({
+    where: { gatewayRef: authority },
+    select: { id: true, total: true, status: true },
+  });
+  if (!order) return resultUrl();
+
+  // Already settled (a refresh, or the gateway calling twice): just show the result.
+  if (order.status !== "PENDING_PAYMENT" && order.status !== "CANCELLED") {
+    return resultUrl(order.id);
   }
 
   try {
-    const result = await verifyPayment(orderId, params);
-    // Mark the order paid here (and send the SMS) — idempotent, so it is
-    // safe even if the gateway calls this URL more than once.
-    if (result.success) await markOrderPaid(orderId, result.refId ?? "gateway");
-    const status = result.success ? "success" : "failed";
-    return NextResponse.redirect(
-      new URL(
-        `/checkout/result?order=${orderId}&status=${status}`,
-        request.url,
-      ),
-    );
-  } catch {
-    return NextResponse.redirect(
-      new URL(`/checkout/result?order=${orderId}&status=failed`, request.url),
+    const verdict = await verifyPayment({
+      total: order.total,
+      gatewayRef: authority,
+      status,
+    });
+
+    if (verdict.success) {
+      await markOrderPaid(order.id, verdict.refId ?? authority);
+    } else {
+      // The bank says no (cancelled / not paid): free the reserved stock.
+      await failPendingOrder(order.id);
+    }
+  } catch (e) {
+    // Couldn't reach the bank or got an unclear answer. Do NOT cancel — the
+    // customer may well have paid. The result page shows "being checked" with a
+    // link that comes back here, and an unpaid order expires on its own later.
+    console.error(
+      `[payment] verifying order ${order.id} failed:`,
+      e instanceof Error ? e.message : e,
     );
   }
+  return resultUrl(order.id);
 }

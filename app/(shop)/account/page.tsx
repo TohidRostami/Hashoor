@@ -38,14 +38,14 @@ export default async function AccountDashboardPage() {
           <div className="text-base font-extrabold">سفارش‌های اخیر</div>
           <Link
             href="/account/orders"
-            className="text-[13px] font-semibold text-black hover:text-brand-accent-2"
+            className="text-[13px] font-semibold text-black hover:text-brand-hover"
           >
             مشاهده همه
           </Link>
         </div>
 
         {orders.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">
+          <p className="py-8 text-center text-sm text-muted-foreground">
             هنوز سفارشی ثبت نکرده‌اید.
           </p>
         ) : (
@@ -57,14 +57,17 @@ export default async function AccountDashboardPage() {
                 className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-border p-4 transition-colors hover:border-brand"
               >
                 <div className="relative flex h-[58px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-sunken">
-                  <Package className="size-6 text-muted" strokeWidth={1.5} />
+                  <Package
+                    className="size-6 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
                 </div>
 
                 <div className="min-w-[130px] flex-1">
                   <div className="mb-1 text-sm font-bold">
-                    {o.items[0]?.name}
-                    {o.items.length > 1 &&
-                      ` + ${toPersianDigits(o.items.length - 1)} کالای دیگر`}
+                    {o.itemNames[0]}
+                    {o.itemNames.length > 1 &&
+                      ` + ${toPersianDigits(o.itemNames.length - 1)} کالای دیگر`}
                   </div>
                   <div className="text-[11.5px] text-black">
                     <span>{formatJalali(o.createdAt)}</span>

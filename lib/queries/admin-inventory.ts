@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { variantSizeName } from "@/lib/variant-size";
 
 export type OutOfStockVariantRow = {
   sizeName: string | null;
@@ -34,6 +35,7 @@ export async function getOutOfStockProducts(): Promise<OutOfStockProductRow[]> {
 
   const byProduct = new Map<string, OutOfStockProductRow>();
   for (const v of zeroStockVariants as unknown as {
+    sizeName: string | null;
     size: { name: string } | null;
     color: { name: string } | null;
     product: { id: string; name: string; slug: string; inStock: boolean };
@@ -49,7 +51,7 @@ export async function getOutOfStockProducts(): Promise<OutOfStockProductRow[]> {
       });
     }
     byProduct.get(p.id)!.outOfStockVariants.push({
-      sizeName: v.size?.name ?? null,
+      sizeName: variantSizeName(v),
       colorName: v.color?.name ?? null,
     });
   }
@@ -96,6 +98,7 @@ export async function getLowStockProducts(): Promise<LowStockProductRow[]> {
   const byProduct = new Map<string, LowStockProductRow>();
   for (const v of lowStockVariants as unknown as {
     stock: number;
+    sizeName: string | null;
     size: { name: string } | null;
     color: { name: string } | null;
     product: { id: string; name: string; slug: string };
@@ -110,7 +113,7 @@ export async function getLowStockProducts(): Promise<LowStockProductRow[]> {
       });
     }
     byProduct.get(p.id)!.lowStockVariants.push({
-      sizeName: v.size?.name ?? null,
+      sizeName: variantSizeName(v),
       colorName: v.color?.name ?? null,
       stock: v.stock,
     });

@@ -6,6 +6,22 @@ import { requireAdminOrSubAdmin } from "@/lib/require-admin";
 import { deleteFromArvan, keyFromUrl } from "@/lib/storage";
 import { processAndUploadImage, type UploadOutcome } from "@/lib/image-upload";
 import { syncProductInStock } from "@/lib/inventory";
+import { normalizeFa } from "@/lib/search";
+
+// Limits for what a color block may carry. Server actions are public
+// endpoints, so the form's own limits are re-checked here.
+const MAX_SIZES_PER_COLOR = 40;
+const MAX_SIZE_NAME_LENGTH = 30;
+const MAX_SIZE_NOTE_LENGTH = 120;
+const MAX_STOCK = 1_000_000;
+
+// One size of one color — typed on the product form (there is no store-wide
+// size list): its name, an optional note for the size guide, and its stock.
+type SizeInput = {
+  name: string;
+  note: string | null;
+  stock: number;
+};
 
 // One "color block" from the admin form: a color's name + hex, the sizes
 // available in that color (each with its own stock), and that color's
@@ -15,7 +31,7 @@ export type ColorGroupInput = {
   name: string;
   hexValue: string | null;
   images: string[];
-  sizes: { sizeId: string; stock: number }[];
+  sizes: SizeInput[];
 };
 
 export type ProductFormInput = {
@@ -41,8 +57,33 @@ function validate(input: ProductFormInput): string | null {
 
   for (const group of input.colorGroups) {
     if (!group.name.trim()) return "برای هر مدل، نام رنگ را وارد کنید.";
+    const color = group.name.trim();
     if (group.sizes.length === 0)
-      return `برای رنگ «${group.name}» حداقل یک سایز اضافه کنید.`;
+      return `برای رنگ «${color}» حداقل یک سایز اضافه کنید.`;
+    if (group.sizes.length > MAX_SIZES_PER_COLOR)
+      return `برای رنگ «${color}» حداکثر ${MAX_SIZES_PER_COLOR} سایز مجاز است.`;
+
+    const seen = new Set<string>();
+    for (const size of group.sizes) {
+      const sizeName = size.name.trim();
+      if (!sizeName) return `نام یکی از سایزهای رنگ «${color}» خالی است.`;
+      if (sizeName.length > MAX_SIZE_NAME_LENGTH)
+        return `نام سایز «${sizeName.slice(0, 12)}…» بیش از ${MAX_SIZE_NAME_LENGTH} حرف است.`;
+      if ((size.note ?? "").trim().length > MAX_SIZE_NOTE_LENGTH)
+        return `توضیح سایز «${sizeName}» بیش از ${MAX_SIZE_NOTE_LENGTH} حرف است.`;
+      if (
+        !Number.isInteger(size.stock) ||
+        size.stock < 0 ||
+        size.stock > MAX_STOCK
+      )
+        return `موجودی سایز «${sizeName}» در رنگ «${color}» باید عددی صحیح و صفر یا بیشتر باشد.`;
+
+      // "m" and "M", or "۴۲" and "42", are the same size.
+      const key = normalizeFa(sizeName).toLowerCase();
+      if (seen.has(key))
+        return `سایز «${sizeName}» در رنگ «${color}» تکراری است.`;
+      seen.add(key);
+    }
   }
   const names = input.colorGroups.map((g) => g.name.trim());
   if (new Set(names).size !== names.length)
@@ -83,9 +124,16 @@ async function syncColorGroups(
       },
     })) as { id: string };
 
-    for (const { sizeId, stock } of group.sizes) {
+    for (const [k, size] of group.sizes.entries()) {
       await prisma.productVariant.create({
-        data: { productId, colorId: color.id, sizeId, stock },
+        data: {
+          productId,
+          colorId: color.id,
+          sizeName: size.name.trim(),
+          sizeNote: size.note?.trim() || null,
+          sortOrder: k,
+          stock: size.stock,
+        },
       });
     }
 

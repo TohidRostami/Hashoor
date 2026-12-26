@@ -8,8 +8,18 @@ import { cn } from "@/lib/utils";
 import { toPersianDigits } from "@/lib/format";
 
 const MONTHS_FA = [
-  "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-  "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
 ];
 // Persian week starts on Saturday.
 const WEEKDAYS_FA = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
@@ -64,7 +74,11 @@ export function JalaliDatePicker({
 
   const daysInMonth = jalaaliMonthLength(viewYear, viewMonth);
   const firstDayGregorian = toGregorian(viewYear, viewMonth, 1);
-  const firstDayDate = new Date(firstDayGregorian.gy, firstDayGregorian.gm - 1, firstDayGregorian.gd);
+  const firstDayDate = new Date(
+    firstDayGregorian.gy,
+    firstDayGregorian.gm - 1,
+    firstDayGregorian.gd,
+  );
   const startOffset = (firstDayDate.getDay() + 1) % 7; // 0 = Saturday
 
   const cells: (number | null)[] = [
@@ -103,9 +117,9 @@ export function JalaliDatePicker({
         <button
           type="button"
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3.5 text-sm outline-none transition-colors",
+            "flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3.5 text-sm outline-none transition-colors cursor-pointer",
             "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40",
-            !selected && "text-muted-foreground"
+            !selected && "text-muted-foreground",
           )}
         >
           <span>{displayLabel}</span>
@@ -156,7 +170,10 @@ export function JalaliDatePicker({
 
           <div className="grid grid-cols-7 gap-1 pb-1">
             {WEEKDAYS_FA.map((d, i) => (
-              <span key={i} className="flex h-6 items-center justify-center text-[11px] text-muted-foreground">
+              <span
+                key={i}
+                className="flex h-6 items-center justify-center text-[11px] text-muted-foreground"
+              >
                 {d}
               </span>
             ))}
@@ -166,8 +183,14 @@ export function JalaliDatePicker({
             {cells.map((day, i) => {
               if (day === null) return <span key={`empty-${i}`} />;
               const isSelected =
-                !!selected && selected.jy === viewYear && selected.jm === viewMonth && selected.jd === day;
-              const isToday = today.jy === viewYear && today.jm === viewMonth && today.jd === day;
+                !!selected &&
+                selected.jy === viewYear &&
+                selected.jm === viewMonth &&
+                selected.jd === day;
+              const isToday =
+                today.jy === viewYear &&
+                today.jm === viewMonth &&
+                today.jd === day;
               return (
                 <button
                   key={day}
@@ -179,7 +202,7 @@ export function JalaliDatePicker({
                       ? "bg-foreground text-background"
                       : isToday
                         ? "border border-accent-2 text-foreground"
-                        : "text-foreground hover:bg-secondary"
+                        : "text-foreground hover:bg-secondary",
                   )}
                 >
                   {toPersianDigits(day)}

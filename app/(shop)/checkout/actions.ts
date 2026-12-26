@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { createOrder } from "@/lib/orders/create-order";
 import type { ShippingMethodId } from "@/lib/shipping-methods";
-import { failPendingOrder, markOrderPaid } from "@/lib/orders/lifecycle";
+import { failPendingOrder } from "@/lib/orders/lifecycle";
+import { markOrderPaid } from "@/lib/order-notifications";
 import { initiatePayment, isSimulatorEnabled } from "@/lib/payment";
 
 export type CheckoutItem = {

@@ -14,13 +14,6 @@ export type ColorDTO = {
   sortOrder: number;
 };
 
-export type SizeDTO = {
-  id: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-};
-
 export type ProductImageDTO = {
   id: string;
   url: string;
@@ -49,8 +42,9 @@ export type ProductDTO = {
 
 export type ProductVariantDTO = {
   id: string;
-  sizeId: string | null;
-  size: SizeDTO | null;
+  // The size of this color — typed on the product form, not a shared list.
+  sizeName: string | null;
+  sizeNote: string | null; // optional note for the size guide
   colorId: string | null;
   color: ColorDTO | null;
   stock: number;

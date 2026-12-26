@@ -489,6 +489,7 @@ export function CheckoutFlow({
                     value={form.province}
                     onValueChange={(v) => setField("province", v)}
                     onOpenChange={(open) => !open && markTouched("province")}
+                    dir="rtl"
                   >
                     <SelectTrigger
                       id="ck-province"
@@ -502,7 +503,7 @@ export function CheckoutFlow({
                     </SelectTrigger>
                     <SelectContent>
                       {IRAN_PROVINCES.map((p) => (
-                        <SelectItem key={p} value={p}>
+                        <SelectItem className="text-right" key={p} value={p}>
                           {p}
                         </SelectItem>
                       ))}
@@ -516,6 +517,7 @@ export function CheckoutFlow({
                     onValueChange={(v) => setField("city", v)}
                     onOpenChange={(open) => !open && markTouched("city")}
                     disabled={!form.province}
+                    dir="rtl"
                   >
                     <SelectTrigger
                       id="ck-city"
@@ -535,7 +537,7 @@ export function CheckoutFlow({
                     </SelectTrigger>
                     <SelectContent>
                       {citiesOf(form.province).map((c) => (
-                        <SelectItem key={c} value={c}>
+                        <SelectItem className="text-right" key={c} value={c}>
                           {c}
                         </SelectItem>
                       ))}

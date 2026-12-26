@@ -21,9 +21,22 @@ export function DeleteEntityButton({
   function handleDelete() {
     if (!confirm(confirmText)) return;
     startTransition(async () => {
-      await action();
-      toast.success("حذف شد");
-      router.refresh();
+      try {
+        const result = await action();
+        // اکشن‌ها خطای قابل‌نمایش را به‌شکل { error: "..." } برمی‌گردانند
+        const error =
+          result && typeof result === "object" && "error" in result
+            ? (result as { error?: unknown }).error
+            : null;
+        if (typeof error === "string" && error) {
+          toast.error(error, { duration: 9000 });
+          return;
+        }
+        toast.success("حذف شد");
+        router.refresh();
+      } catch {
+        toast.error("حذف انجام نشد. لطفاً دوباره تلاش کنید.");
+      }
     });
   }
 

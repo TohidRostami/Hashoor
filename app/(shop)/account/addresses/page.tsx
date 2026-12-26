@@ -9,5 +9,12 @@ export default async function AddressesPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   const addresses = await listAddressesForUser(session!.user.id);
 
-  return <AddressList addresses={addresses} />;
+  return (
+    <AddressList
+      addresses={addresses.map((a) => ({
+        ...a,
+        landline: a.landline ?? undefined,
+      }))}
+    />
+  );
 }

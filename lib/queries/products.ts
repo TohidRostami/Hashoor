@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { toVariantDTO } from "@/lib/variant-size";
 import type { CategoryDTO, ProductDTO, ProductDetailDTO } from "@/lib/types";
 import { DEFAULT_PER_PAGE, type SortOption } from "../product-constants";
 
@@ -107,15 +108,22 @@ export async function getProductBySlug(
       images: { orderBy: { sortOrder: "asc" } },
       colors: { orderBy: { sortOrder: "asc" } },
       variants: {
+        // `size` is the legacy store-wide size — only a fallback for rows
+        // the sizes migration has not copied yet (see lib/variant-size.ts).
         include: { size: true, color: true },
         orderBy: [
           { color: { sortOrder: "asc" } },
+          { sortOrder: "asc" },
           { size: { sortOrder: "asc" } },
         ],
       },
     },
   });
-  return product as unknown as ProductDetailDTO | null;
+  if (!product) return null;
+  return {
+    ...product,
+    variants: product.variants.map(toVariantDTO),
+  } as unknown as ProductDetailDTO;
 }
 
 export async function getRelatedProducts(

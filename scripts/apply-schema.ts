@@ -20,10 +20,14 @@ type Runner = {
   label: string;
   exec: (sql: string) => Promise<void>;
   columns: (table: string) => Promise<string[]>;
+  /** One statement that changes rows; resolves to the number of rows touched. */
+  run: (sql: string) => Promise<number>;
+  /** A SELECT; resolves to its rows. */
+  all: (sql: string) => Promise<Record<string, unknown>[]>;
   close: () => void;
 };
 
-function openTarget(): Runner {
+export function openTarget(): Runner {
   const tursoUrl = process.env.TURSO_DATABASE_URL;
   if (tursoUrl) {
     const client = createClient({
@@ -39,6 +43,9 @@ function openTarget(): Runner {
         const r = await client.execute(`PRAGMA table_info("${table}")`);
         return r.rows.map((row) => String(row.name));
       },
+      run: async (sql) => (await client.execute(sql)).rowsAffected,
+      all: async (sql) =>
+        (await client.execute(sql)).rows.map((row) => ({ ...row })),
       close: () => client.close(),
     };
   }
@@ -54,17 +61,17 @@ function openTarget(): Runner {
       db.exec(sql);
     },
     columns: async (table) =>
-      (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map(
-        (r) => r.name,
-      ),
+      (
+        db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]
+      ).map((r) => r.name),
+    run: async (sql) => db.prepare(sql).run().changes,
+    all: async (sql) => db.prepare(sql).all() as Record<string, unknown>[],
     close: () => db.close(),
   };
 }
 
-async function main() {
-  const target = openTarget();
-  console.log(`→ Applying schema to ${target.label}`);
-
+/** Creates / extends the tables on an already opened target. */
+export async function applySchema(target: Runner): Promise<number> {
   // Tables first, indexes last: an index can sit on a column that an older
   // database doesn't have yet, so the missing columns are added in between.
   const sql = buildSchemaSql();
@@ -93,12 +100,22 @@ async function main() {
   }
 
   if (indexesSql) await target.exec(indexesSql);
+  return added;
+}
 
+async function main() {
+  const target = openTarget();
+  console.log(`→ Applying schema to ${target.label}`);
+  const added = await applySchema(target);
   target.close();
   console.log(`✓ Schema ready${added ? ` (${added} column(s) added)` : ""}.`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Run only when started directly (`npm run db:apply`), not when imported by
+// another script such as migrate-sizes.ts.
+if (/apply-schema\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

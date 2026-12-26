@@ -111,7 +111,7 @@ export default async function CheckoutResultPage({
             </div>
           )}
           {shippingMethodLabel(order.shippingMethod) && (
-            <div className="col-span-2 border-t border-[#e2dace] pt-3">
+            <div className="col-span-2 border-t border-hairline pt-3">
               <dt className="text-xs text-muted-foreground">روش ارسال</dt>
               <dd className="mt-1 font-medium">
                 {shippingMethodLabel(order.shippingMethod)}

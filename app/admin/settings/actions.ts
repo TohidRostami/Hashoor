@@ -12,7 +12,9 @@ export type SettingsInput = {
   heroImages: { url: string; isActive: boolean }[];
 };
 
-export async function updateSiteSettings(input: SettingsInput) {
+export async function updateSiteSettings(
+  input: SettingsInput,
+): Promise<{ success: true } | { error: string }> {
   await requireAdmin();
 
   await prisma.siteSetting.upsert({
@@ -52,7 +54,7 @@ export async function updateSiteSettings(input: SettingsInput) {
   revalidatePath("/login");
   revalidatePath("/register");
   revalidatePath("/");
-  return { success: true as const };
+  return { success: true };
 }
 
 export async function uploadHeroImage(

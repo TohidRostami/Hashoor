@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/db";
+import { variantSizeName } from "@/lib/variant-size";
 
 export type PosProductVariant = {
   id: string;
-  sizeId: string | null;
   sizeName: string | null;
   colorId: string | null;
   stock: number;
@@ -35,7 +35,10 @@ export async function searchProductsForPos(query: string): Promise<PosProductRes
     },
     include: {
       colors: { orderBy: { sortOrder: "asc" } },
-      variants: { include: { size: true } },
+      variants: {
+        include: { size: true },
+        orderBy: [{ sortOrder: "asc" }, { size: { sortOrder: "asc" } }],
+      },
     },
     take: 10,
   });
@@ -49,7 +52,7 @@ export async function searchProductsForPos(query: string): Promise<PosProductRes
       colors: { id: string; name: string; hexValue: string | null }[];
       variants: {
         id: string;
-        sizeId: string | null;
+        sizeName: string | null;
         colorId: string | null;
         stock: number;
         size: { name: string } | null;
@@ -63,8 +66,7 @@ export async function searchProductsForPos(query: string): Promise<PosProductRes
     colors: p.colors,
     variants: p.variants.map((v) => ({
       id: v.id,
-      sizeId: v.sizeId,
-      sizeName: v.size?.name ?? null,
+      sizeName: variantSizeName(v),
       colorId: v.colorId,
       stock: v.stock,
     })),

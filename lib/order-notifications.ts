@@ -3,6 +3,10 @@ import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { formatPrice, toPersianDigits } from "@/lib/format";
 import { toIranMobileE164 } from "@/lib/security/phone";
+import {
+  markOrderPaid as markPaid,
+  type MarkPaidResult,
+} from "@/lib/orders/lifecycle";
 import { sendTemplateSms } from "@/lib/sms";
 
 /**
@@ -28,7 +32,13 @@ import { sendTemplateSms } from "@/lib/sms";
  * writes a variable differently, map it:  NAME=Name,ORDERNUMBER=OrderNo
  */
 
-export const CUSTOMER_KEYS = ["NAME", "FULLNAME", "ORDERNUMBER", "TOTAL", "ITEMS"] as const;
+export const CUSTOMER_KEYS = [
+  "NAME",
+  "FULLNAME",
+  "ORDERNUMBER",
+  "TOTAL",
+  "ITEMS",
+] as const;
 export const ADMIN_KEYS = [...CUSTOMER_KEYS, "PHONE"] as const;
 type ParamKey = (typeof ADMIN_KEYS)[number];
 
@@ -81,7 +91,9 @@ export function parseParams(
     const key = (rawKey ?? "").toUpperCase();
     if (!key) continue;
     if (!allowed.includes(key)) {
-      console.warn(`[order-sms] unknown variable "${rawKey}" ignored (allowed: ${allowed.join(", ")})`);
+      console.warn(
+        `[order-sms] unknown variable "${rawKey}" ignored (allowed: ${allowed.join(", ")})`,
+      );
       continue;
     }
     specs.push({ key: key as ParamKey, name: rawName || key });
@@ -97,7 +109,10 @@ function templateConfig(
 ): TemplateConfig | null {
   const templateId = Number(idRaw);
   if (!idRaw || !Number.isInteger(templateId) || templateId <= 0) return null;
-  return { templateId, params: parseParams(paramsRaw, fallbackParams, allowed) };
+  return {
+    templateId,
+    params: parseParams(paramsRaw, fallbackParams, allowed),
+  };
 }
 
 export function readOrderSmsConfig(
@@ -108,7 +123,9 @@ export function readOrderSmsConfig(
     if (!raw.trim()) continue;
     const phone = toIranMobileE164(raw.trim());
     if (!phone) {
-      console.warn(`[order-sms] invalid number in SMSIR_ADMIN_PHONES ignored: "${raw.trim()}"`);
+      console.warn(
+        `[order-sms] invalid number in SMSIR_ADMIN_PHONES ignored: "${raw.trim()}"`,
+      );
       continue;
     }
     if (!adminPhones.includes(phone)) adminPhones.push(phone);
@@ -162,7 +179,10 @@ function variables(order: OrderForSms): Record<ParamKey, string> {
   };
 }
 
-export function buildOrderSmsJobs(order: OrderForSms, cfg: OrderSmsConfig): SmsJob[] {
+export function buildOrderSmsJobs(
+  order: OrderForSms,
+  cfg: OrderSmsConfig,
+): SmsJob[] {
   const vars = variables(order);
   const fill = (specs: ParamSpec[]) =>
     specs.map((p) => ({ name: p.name, value: cleanValue(vars[p.key]) }));
@@ -171,19 +191,32 @@ export function buildOrderSmsJobs(order: OrderForSms, cfg: OrderSmsConfig): SmsJ
   // Only the buyer's VERIFIED account number is ever used. The phone typed
   // into the delivery address is unverified input — texting it would let
   // anyone send SMS to arbitrary numbers by placing an order.
-  const buyer = order.user?.phoneNumber ? toIranMobileE164(order.user.phoneNumber) : null;
+  const buyer = order.user?.phoneNumber
+    ? toIranMobileE164(order.user.phoneNumber)
+    : null;
   if (cfg.customer && buyer) {
-    jobs.push({ kind: "customer", to: buyer, templateId: cfg.customer.templateId, parameters: fill(cfg.customer.params) });
+    jobs.push({
+      kind: "customer",
+      to: buyer,
+      templateId: cfg.customer.templateId,
+      parameters: fill(cfg.customer.params),
+    });
   }
   if (cfg.admin) {
     for (const to of cfg.adminPhones) {
-      jobs.push({ kind: "admin", to, templateId: cfg.admin.templateId, parameters: fill(cfg.admin.params) });
+      jobs.push({
+        kind: "admin",
+        to,
+        templateId: cfg.admin.templateId,
+        parameters: fill(cfg.admin.params),
+      });
     }
   }
   return jobs;
 }
 
-const mask = (phone: string) => (phone.length > 8 ? `${phone.slice(0, 6)}***${phone.slice(-3)}` : "***");
+const mask = (phone: string) =>
+  phone.length > 8 ? `${phone.slice(0, 6)}***${phone.slice(-3)}` : "***";
 
 /** Sends every job independently — one failing never blocks the others. */
 export async function sendOrderPaidSms(
@@ -202,7 +235,9 @@ export async function sendOrderPaidSms(
       sent++;
     } else {
       failed++;
-      console.error(`[order-sms] ${jobs[i].kind} SMS to ${mask(jobs[i].to)} (order ${order.orderNumber}) was not sent`);
+      console.error(
+        `[order-sms] ${jobs[i].kind} SMS to ${mask(jobs[i].to)} (order ${order.orderNumber}) was not sent`,
+      );
     }
   });
   return { sent, failed };
@@ -211,21 +246,24 @@ export async function sendOrderPaidSms(
 // ── the one place an online order becomes "paid" ──────────────────────────
 
 /**
- * Moves an order PENDING_PAYMENT → PAID and sends the notifications.
+ * Confirms a verified payment: PENDING_PAYMENT → PAID, uses up the customer's
+ * discount code, and sends the notifications.
  *
- * The status change is a single conditional UPDATE, so exactly ONE caller
- * ever wins it — refreshing the result page, double-clicking, or a gateway
- * retrying its callback can never send the SMS twice, and an order that was
- * already cancelled (stock released) can't be resurrected as paid.
+ * The status change itself lives in lib/orders/lifecycle.ts (a single
+ * conditional UPDATE, so exactly ONE caller ever wins it): refreshing the
+ * result page, double-clicking, or a gateway retrying its callback can never
+ * send the SMS twice or use a discount twice. Only the call that actually
+ * moved the order ("paid") sends the SMS; repeats come back "already-paid".
  *
- * Both the simulator and the real gateway callback must go through here.
+ * Both the simulator and the real gateway callback must go through here —
+ * never update an order's status to PAID anywhere else.
  */
-export async function markOrderPaid(orderId: string, gatewayRef: string): Promise<boolean> {
-  const moved = await prisma.order.updateMany({
-    where: { id: orderId, status: "PENDING_PAYMENT" },
-    data: { status: "PAID", paidAt: new Date(), gatewayRef },
-  });
-  if (moved.count !== 1) return false;
+export async function markOrderPaid(
+  orderId: string,
+  paymentRefId: string,
+): Promise<MarkPaidResult> {
+  const result = await markPaid(orderId, paymentRefId);
+  if (result !== "paid") return result;
 
   runInBackground(async () => {
     const order = (await prisma.order.findUnique({
@@ -234,14 +272,17 @@ export async function markOrderPaid(orderId: string, gatewayRef: string): Promis
     })) as unknown as OrderForSms | null;
     if (order) await sendOrderPaidSms(order, readOrderSmsConfig());
   });
-  return true;
+  return result;
 }
 
 /** After the response when running inside a request; plain fire-and-forget otherwise. A notification failure must never break checkout. */
 function runInBackground(task: () => Promise<void>): void {
   const safe = () =>
     task().catch((err) =>
-      console.error("[order-sms] notification failed:", err instanceof Error ? err.message : err),
+      console.error(
+        "[order-sms] notification failed:",
+        err instanceof Error ? err.message : err,
+      ),
     );
   try {
     after(safe);

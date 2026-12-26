@@ -1,5 +1,8 @@
 import { cn } from "@/lib/utils";
-import { GarmentGlyph, type GarmentVariant } from "@/components/shared/garment-glyph";
+import {
+  GarmentGlyph,
+  type GarmentVariant,
+} from "@/components/shared/garment-glyph";
 
 const TONES: Record<GarmentVariant, string> = {
   shirts: "bg-[var(--brand-surface)] text-[var(--brand-primary)]",
@@ -10,19 +13,36 @@ const TONES: Record<GarmentVariant, string> = {
   accessories: "bg-[#e6e0d6] text-[var(--brand-accent-2)]",
 };
 
+const KNOWN_VARIANTS = Object.keys(TONES) as GarmentVariant[];
+
+/** The garment drawing for a category slug; unknown slugs get the shirt. */
+function variantFor(categorySlug: string | undefined): GarmentVariant {
+  return KNOWN_VARIANTS.includes(categorySlug as GarmentVariant)
+    ? (categorySlug as GarmentVariant)
+    : "shirts";
+}
+
+/**
+ * Stand-in for a product photo. Pass either the garment `variant` directly, or
+ * the product's `categorySlug` (cart and checkout lines only know the slug);
+ * with neither, a shirt is drawn.
+ */
 export function ProductPlaceholder({
   variant,
+  categorySlug,
   className,
 }: {
-  variant: GarmentVariant;
+  variant?: GarmentVariant;
+  categorySlug?: string;
   className?: string;
 }) {
+  variant ??= variantFor(categorySlug);
   return (
     <div
       className={cn(
         "relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden",
         TONES[variant],
-        className
+        className,
       )}
     >
       <div

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { variantSizeName } from "@/lib/variant-size";
 import { prisma } from "@/lib/db";
 import { checkoutAddressSchema } from "@/lib/address";
 import { checkDiscount, normalizeDiscountCode } from "@/lib/discount";
@@ -192,7 +193,7 @@ export async function createOrder(params: {
       // Only a real variant may be stored — OrderItem.variantId is a foreign key.
       variantId: variant?.id ?? null,
       name: product.name,
-      size: variant?.size?.name ?? null,
+      size: variant ? variantSizeName(variant) : null,
       color: variant?.color?.name ?? null,
       price: product.price,
       quantity: item.quantity,

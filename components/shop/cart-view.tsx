@@ -116,7 +116,7 @@ export function CartView({ shipping }: { shipping: ShippingRule }) {
               return (
                 <div
                   key={item.variantId}
-                  className="flex gap-[18px] border-b border-[#e2dace] py-[22px]"
+                  className="flex gap-[18px] border-b border-hairline py-[22px]"
                 >
                   <Link
                     href={`/products/${item.slug}`}
@@ -229,17 +229,18 @@ export function CartView({ shipping }: { shipping: ShippingRule }) {
             <Row label="جمع کالاها" value={formatToman(subtotal)} />
             {discount && discountAmount > 0 && (
               <div className="flex flex-col gap-1">
-                <div className="flex justify-between text-sale">
-                  <span className="flex items-center gap-2">
-                    تخفیف کد <span className="font-nums">{discount.code}</span>
+                <div className="flex justify-between">
+                  <div>
+                    <span className="flex items-center gap-2">تخفیف کد:</span>
+                    <span className="text-xs font-nums text-sale ml-1">{discount.code}</span>
                     <button
                       type="button"
                       onClick={() => setDiscount(null)}
                       className="text-xs underline"
                     >
-                      حذف
+                      <Trash2 className="size-[18px] cursor-pointer" strokeWidth={1.5} />
                     </button>
-                  </span>
+                  </div>
                   <span>−{formatToman(discountAmount)}</span>
                 </div>
                 {discount.productIds && (
@@ -345,7 +346,7 @@ function FreeShippingBar({
           : `${formatPrice(remaining)} تومان دیگر خرید کنید تا ارسال رایگان شود.`}
       </span>
       <div
-        className="h-1 overflow-hidden rounded-sm bg-[#ddd3c5]"
+        className="h-1 overflow-hidden rounded-sm bg-sand"
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ProductPlaceholder } from "@/components/shared/product-placeholder";
 import { formatJalali } from "@/lib/date";
 import { formatToman, toPersianDigits } from "@/lib/format";
-import { ORDER_STATUS_LABELS, ORDER_STATUS_PILL } from "@/lib/order-status";
+import { ORDER_STATUS_LABELS, ORDER_STATUS_TONE } from "@/lib/order-status";
 import { getOrderForCustomer } from "@/lib/queries/orders";
 import { requireUser } from "@/lib/session";
 import {
@@ -50,7 +50,7 @@ export default async function OrderDetailPage({
           </span>
         </div>
         <span
-          className={`rounded-full px-3.5 py-1.5 text-xs ${ORDER_STATUS_PILL[order.status] ?? "bg-sand"}`}
+          className={`rounded-full px-3.5 py-1.5 text-xs ${ORDER_STATUS_TONE[order.status] ?? "bg-secondary text-foreground"}`}
         >
           {ORDER_STATUS_LABELS[order.status] ?? order.status}
         </span>
@@ -64,7 +64,7 @@ export default async function OrderDetailPage({
         </p>
       )}
 
-      <div className="flex flex-col rounded-lg border border-[#e2dace] bg-white">
+      <div className="flex flex-col rounded-lg border border-hairline bg-white">
         {order.items.map((i) => (
           <div
             key={i.id}
@@ -111,7 +111,7 @@ export default async function OrderDetailPage({
 
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
         {order.address && (
-          <div className="flex flex-col gap-2 rounded-lg border border-[#e2dace] bg-white p-5 text-[13px] leading-[2]">
+          <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-white p-5 text-[13px] leading-[2]">
             <b className="text-sm font-semibold">آدرس تحویل</b>
             <span>
               {order.address.fullName} ·{" "}
@@ -136,7 +136,7 @@ export default async function OrderDetailPage({
             )}
           </div>
         )}
-        <div className="flex flex-col gap-2.5 rounded-lg border border-[#e2dace] bg-white p-5 text-[13px]">
+        <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-white p-5 text-[13px]">
           <b className="text-sm font-semibold">خلاصه پرداخت</b>
           <div className="flex justify-between">
             <span className="text-body">جمع کالاها</span>

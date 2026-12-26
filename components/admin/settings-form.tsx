@@ -53,7 +53,7 @@ export function SettingsForm({
 
     setLoading(false);
     if ("error" in result) {
-      setError(result.error ?? "خطایی رخ داد.");
+      setError(result.error);
       return;
     }
     toast.success("تنظیمات ذخیره شد");

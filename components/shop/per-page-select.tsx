@@ -13,7 +13,13 @@ import { buildProductsHref } from "@/lib/product-filters";
 import { PER_PAGE_OPTIONS, DEFAULT_PER_PAGE } from "@/lib/product-constants";
 import { toPersianDigits } from "@/lib/format";
 
-export function PerPageSelect({ value, categorySlug }: { value: number; categorySlug?: string }) {
+export function PerPageSelect({
+  value,
+  categorySlug,
+}: {
+  value: number;
+  categorySlug?: string;
+}) {
   const { push } = useRouteTransition();
   const searchParams = useSearchParams();
 
@@ -47,11 +53,7 @@ export function PerPageSelect({ value, categorySlug }: { value: number; category
         </SelectTrigger>
         <SelectContent>
           {PER_PAGE_OPTIONS.map((n) => (
-            <SelectItem
-              key={n}
-              value={String(n)}
-              className="justify-end text-right text-xs"
-            >
+            <SelectItem key={n} value={String(n)} className="text-xs">
               <span className="">{toPersianDigits(n)}</span>
             </SelectItem>
           ))}

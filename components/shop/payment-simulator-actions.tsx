@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { completeSimulatedPayment } from "@/app/(shop)/checkout/actions";
 
@@ -9,8 +10,13 @@ export function PaymentSimulatorActions({ orderId }: { orderId: string }) {
 
   async function handle(outcome: "success" | "fail") {
     setLoading(outcome);
-    const url = await completeSimulatedPayment(orderId, outcome);
-    window.location.href = url;
+    const result = await completeSimulatedPayment(orderId, outcome);
+    if ("error" in result) {
+      setLoading(null);
+      toast.error(result.error);
+      return;
+    }
+    window.location.href = result.redirectUrl;
   }
 
   return (

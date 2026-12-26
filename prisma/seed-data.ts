@@ -1,20 +1,44 @@
 export const CATEGORIES = [
-  { slug: "shirts", title: "پیراهن", description: "پیراهن رسمی و کژوال", sortOrder: 1 },
-  { slug: "tshirts", title: "تی‌شرت و پولوشرت", description: "روزمره و راحت", sortOrder: 2 },
-  { slug: "pants", title: "شلوار", description: "کتان، پارچه‌ای و کژوال", sortOrder: 3 },
-  { slug: "outerwear", title: "کاپشن و ژاکت", description: "برای فصل سرد", sortOrder: 4 },
+  {
+    slug: "shirts",
+    title: "پیراهن",
+    description: "پیراهن رسمی و کژوال",
+    sortOrder: 1,
+  },
+  {
+    slug: "tshirts",
+    title: "تی‌شرت و پولوشرت",
+    description: "روزمره و راحت",
+    sortOrder: 2,
+  },
+  {
+    slug: "pants",
+    title: "شلوار",
+    description: "کتان، پارچه‌ای و کژوال",
+    sortOrder: 3,
+  },
+  {
+    slug: "outerwear",
+    title: "کاپشن و ژاکت",
+    description: "برای فصل سرد",
+    sortOrder: 4,
+  },
   { slug: "shoes", title: "کفش", description: "رسمی و روزمره", sortOrder: 5 },
-  { slug: "accessories", title: "اکسسوری", description: "کمربند، کلاه، شال‌گردن", sortOrder: 6 },
+  {
+    slug: "accessories",
+    title: "اکسسوری",
+    description: "کمربند، کلاه، شال‌گردن",
+    sortOrder: 6,
+  },
 ];
 
-// Sizes are a store-wide, admin-managed list (see /admin/sizes) — seeded
-// here with sensible defaults for clothing, but fully editable/extensible
-// from the admin panel afterward (e.g. shoe sizes, one-size accessories).
-export const SIZES: { name: string; description: string; sortOrder: number }[] = [
-  { name: "S", description: "دور سینه ۸۸ تا ۹۲ سانتی‌متر", sortOrder: 1 },
-  { name: "M", description: "دور سینه ۹۲ تا ۹۸ سانتی‌متر", sortOrder: 2 },
-  { name: "L", description: "دور سینه ۹۸ تا ۱۰۴ سانتی‌متر", sortOrder: 3 },
-  { name: "XL", description: "دور سینه ۱۰۴ تا ۱۱۰ سانتی‌متر", sortOrder: 4 },
+// Sizes belong to each product's color (typed on the product form). The seed
+// only needs some sample sizes to put on its demo products.
+export const SAMPLE_SIZES: { name: string; description: string }[] = [
+  { name: "S", description: "دور سینه ۸۸ تا ۹۲ سانتی‌متر" },
+  { name: "M", description: "دور سینه ۹۲ تا ۹۸ سانتی‌متر" },
+  { name: "L", description: "دور سینه ۹۸ تا ۱۰۴ سانتی‌متر" },
+  { name: "XL", description: "دور سینه ۱۰۴ تا ۱۱۰ سانتی‌متر" },
 ];
 
 export const PRODUCTS: {
@@ -77,7 +101,8 @@ export const PRODUCTS: {
     name: "شلوار کتان خاکی",
     categorySlug: "pants",
     price: 1_390_000,
-    description: "شلوار کتان سبک برای فصل گرم، برش کژوال و راحت با دو جیب کناری و دو جیب پشت.",
+    description:
+      "شلوار کتان سبک برای فصل گرم، برش کژوال و راحت با دو جیب کناری و دو جیب پشت.",
   },
   {
     slug: "zhaket-pashmi-tosi",
@@ -112,14 +137,16 @@ export const PRODUCTS: {
     name: "کفش کژوال کنواس",
     categorySlug: "shoes",
     price: 1_190_000,
-    description: "کفش سبک روزمره با رویه‌ی کنواس و زیره راحت، برای استفاده روزانه.",
+    description:
+      "کفش سبک روزمره با رویه‌ی کنواس و زیره راحت، برای استفاده روزانه.",
   },
   {
     slug: "kamarband-charm-meshki",
     name: "کمربند چرم مشکی",
     categorySlug: "accessories",
     price: 590_000,
-    description: "کمربند چرم طبیعی با سگک فلزی ساده، مناسب استفاده روزانه با پیراهن یا شلوار رسمی.",
+    description:
+      "کمربند چرم طبیعی با سگک فلزی ساده، مناسب استفاده روزانه با پیراهن یا شلوار رسمی.",
   },
   {
     slug: "shalgardan-pashmi",
@@ -127,6 +154,7 @@ export const PRODUCTS: {
     categorySlug: "accessories",
     price: 490_000,
     isNew: true,
-    description: "شال‌گردن بافت پشمی نرم، برای فصل سرد. اندازه‌ای مناسب برای چند حالت گره‌زدن مختلف.",
+    description:
+      "شال‌گردن بافت پشمی نرم، برای فصل سرد. اندازه‌ای مناسب برای چند حالت گره‌زدن مختلف.",
   },
 ];

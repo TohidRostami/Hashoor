@@ -1,6 +1,6 @@
 import { PrismaClient } from "../lib/generated/prisma/client.js";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { CATEGORIES, SIZES, PRODUCTS } from "./seed-data";
+import { CATEGORIES, SAMPLE_SIZES, PRODUCTS } from "./seed-data";
 
 const adapter = new PrismaBetterSqlite3({
   url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
@@ -16,15 +16,8 @@ async function main() {
   await prisma.productImage.deleteMany();
   await prisma.product.deleteMany();
   await prisma.category.deleteMany();
-  await prisma.size.deleteMany();
+  await prisma.size.deleteMany(); // legacy table, cleared so reseeding stays clean
   await prisma.discountCode.deleteMany();
-
-  console.log("→ در حال ساخت سایزها...");
-  const sizeIds: string[] = [];
-  for (const size of SIZES) {
-    const created = await prisma.size.create({ data: size });
-    sizeIds.push(created.id);
-  }
 
   console.log("→ در حال ساخت دسته‌بندی‌ها...");
   const categoryBySlug = new Map<string, string>();
@@ -49,8 +42,10 @@ async function main() {
         isNew: p.isNew ?? false,
         isFeatured: p.isFeatured ?? false,
         variants: {
-          create: sizeIds.map((sizeId) => ({
-            sizeId,
+          create: SAMPLE_SIZES.map((size, i) => ({
+            sizeName: size.name,
+            sizeNote: size.description,
+            sortOrder: i,
             stock: Math.floor(Math.random() * 12) + 3,
           })),
         },
