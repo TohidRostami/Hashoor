@@ -38,15 +38,14 @@ import {
   type CheckoutField,
   type FieldErrors,
 } from "@/lib/address";
-import { siteConfig } from "@/lib/content";
 import { computeCartDiscount } from "@/lib/discount-calc";
 import { formatToman, toPersianDigits } from "@/lib/format";
 import { persianDigits, withPersianDigits } from "@/lib/persian-input";
+import { PAYMENT_METHODS, type PaymentMethodOption } from "@/lib/payment-methods";
 import {
   SHIPPING_COLLECT_LABEL,
   SHIPPING_COLLECT_NOTE,
-  SHIPPING_METHODS,
-  type ShippingMethodId,
+  type ShippingMethodOption,
 } from "@/lib/shipping-methods";
 import { useCartStore } from "@/lib/store/cart";
 import { useCartSync } from "@/lib/use-cart-sync";
@@ -129,10 +128,14 @@ const invalidField = "border-sale focus:border-sale";
 const selectTrigger =
   "data-[size=default]:h-12 rounded-sm border-line bg-white text-sm hover:border-ink aria-invalid:border-sale data-[placeholder]:text-muted-foreground";
 
-const SHIPPING_ICONS: Record<ShippingMethodId, ReactNode> = {
-  POST: <Mailbox className="size-5" strokeWidth={1.4} />,
-  TIPAX: <Truck className="size-5" strokeWidth={1.4} />,
-};
+/** Carriers are admin-defined, so the icon follows the name: anything with "پست" in it gets the mailbox, the rest a truck. */
+function shippingIcon(title: string): ReactNode {
+  return title.includes("پست") ? (
+    <Mailbox className="size-5" strokeWidth={1.4} />
+  ) : (
+    <Truck className="size-5" strokeWidth={1.4} />
+  );
+}
 
 const STEPS = ["اطلاعات گیرنده و آدرس", "بازبینی و پرداخت", "تأیید سفارش"];
 
@@ -140,10 +143,13 @@ export function CheckoutFlow({
   defaultName,
   defaultPhone,
   addresses,
+  shippingMethods,
 }: {
   defaultName: string;
   defaultPhone: string;
   addresses: SavedAddress[];
+  /** The carriers switched on in the admin settings, in the order to show them. */
+  shippingMethods: ShippingMethodOption[];
 }) {
   const { hydrated, items, status, checking } = useCartSync();
   const discount = useCartStore((s) => s.discountCode);
@@ -167,9 +173,12 @@ export function CheckoutFlow({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // Chosen on the review step. Required, with no default: which carrier delivers is a real decision.
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethodId | null>(
-    null,
+  // Chosen on the review step. Required, with no default — unless there is only one carrier, when there is nothing to decide.
+  const [shippingMethod, setShippingMethod] = useState<string | null>(
+    shippingMethods.length === 1 ? shippingMethods[0].id : null,
+  );
+  const [paymentMethod, setPaymentMethod] = useState<string>(
+    PAYMENT_METHODS[0].id,
   );
   const [shippingError, setShippingError] = useState<string | null>(null);
 
@@ -225,7 +234,7 @@ export function CheckoutFlow({
     };
   }
 
-  function pickShipping(id: ShippingMethodId) {
+  function pickShipping(id: string) {
     setShippingMethod(id);
     setShippingError(null);
   }
@@ -278,7 +287,8 @@ export function CheckoutFlow({
     }
     if (!shippingMethod) {
       setShippingError("روش ارسال را انتخاب کنید.");
-      document.getElementById(`ck-ship-${SHIPPING_METHODS[0].id}`)?.focus();
+      const first = shippingMethods[0];
+      if (first) document.getElementById(`ck-ship-${first.id}`)?.focus();
       return;
     }
     setLoading(true);
@@ -489,7 +499,6 @@ export function CheckoutFlow({
                     value={form.province}
                     onValueChange={(v) => setField("province", v)}
                     onOpenChange={(open) => !open && markTouched("province")}
-                    dir="rtl"
                   >
                     <SelectTrigger
                       id="ck-province"
@@ -503,7 +512,7 @@ export function CheckoutFlow({
                     </SelectTrigger>
                     <SelectContent>
                       {IRAN_PROVINCES.map((p) => (
-                        <SelectItem className="text-right" key={p} value={p}>
+                        <SelectItem key={p} value={p}>
                           {p}
                         </SelectItem>
                       ))}
@@ -517,7 +526,6 @@ export function CheckoutFlow({
                     onValueChange={(v) => setField("city", v)}
                     onOpenChange={(open) => !open && markTouched("city")}
                     disabled={!form.province}
-                    dir="rtl"
                   >
                     <SelectTrigger
                       id="ck-city"
@@ -537,7 +545,7 @@ export function CheckoutFlow({
                     </SelectTrigger>
                     <SelectContent>
                       {citiesOf(form.province).map((c) => (
-                        <SelectItem className="text-right" key={c} value={c}>
+                        <SelectItem key={c} value={c}>
                           {c}
                         </SelectItem>
                       ))}
@@ -546,7 +554,7 @@ export function CheckoutFlow({
                 </Field>
 
                 <Field
-                  label="کد پستی (۱۰ رقم)"
+                  label="کد پستی (اختیاری، ۱۰ رقم)"
                   htmlFor="ck-postalCode"
                   error={visible("postalCode")}
                 >
@@ -603,18 +611,22 @@ export function CheckoutFlow({
                   <br />
                   {form.province}، {form.city}، {form.addressLine}
                   <br />
-                  <span className="text-xs text-muted-foreground">
-                    کد پستی: {toPersianDigits(form.postalCode)}
-                    {form.landline && (
-                      <>
-                        {" "}
-                        · تلفن ثابت:{" "}
-                        <span className="font-nums">
-                          {toPersianDigits(form.landline)}
-                        </span>
-                      </>
-                    )}
-                  </span>
+                  {(form.postalCode || form.landline) && (
+                    <span className="text-xs text-muted-foreground">
+                      {form.postalCode && (
+                        <>کد پستی: {toPersianDigits(form.postalCode)}</>
+                      )}
+                      {form.postalCode && form.landline && " · "}
+                      {form.landline && (
+                        <>
+                          تلفن ثابت:{" "}
+                          <span className="font-nums">
+                            {toPersianDigits(form.landline)}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -630,22 +642,30 @@ export function CheckoutFlow({
                   }
                   className="flex flex-col gap-3"
                 >
-                  {SHIPPING_METHODS.map((m) => (
+                  {shippingMethods.map((m) => (
                     <Choice
                       key={m.id}
                       id={`ck-ship-${m.id}`}
                       selected={shippingMethod === m.id}
                       onSelect={() => pickShipping(m.id)}
-                      icon={SHIPPING_ICONS[m.id]}
+                      icon={shippingIcon(m.title)}
                       trailing={SHIPPING_COLLECT_LABEL}
                       invalid={Boolean(shippingError)}
                     >
                       <b className="text-sm font-medium">{m.title}</b>
-                      <span className="text-xs text-muted-foreground">
-                        {m.description}
-                      </span>
+                      {m.description && (
+                        <span className="text-xs text-muted-foreground">
+                          {m.description}
+                        </span>
+                      )}
                     </Choice>
                   ))}
+                  {shippingMethods.length === 0 && (
+                    <p role="alert" className="text-sm text-sale">
+                      در حال حاضر روش ارسالی فعال نیست. لطفاً بعداً دوباره تلاش
+                      کنید یا با ما تماس بگیرید.
+                    </p>
+                  )}
                 </div>
                 <p className="rounded-md bg-sand p-3.5 text-xs leading-7 text-body">
                   {SHIPPING_COLLECT_NOTE}
@@ -665,17 +685,26 @@ export function CheckoutFlow({
                 <h2 className="text-[clamp(20px,2.6vw,26px)] font-medium">
                   روش پرداخت
                 </h2>
-                <Choice
-                  selected
-                  icon={<CreditCard className="size-5" strokeWidth={1.4} />}
+                <div
+                  role="group"
+                  aria-label="روش پرداخت"
+                  className="flex flex-col gap-3"
                 >
-                  <b className="text-sm font-medium">
-                    {siteConfig.checkout.paymentTitle}
-                  </b>
-                  <span className="text-xs text-muted-foreground">
-                    {siteConfig.checkout.paymentText}
-                  </span>
-                </Choice>
+                  {PAYMENT_METHODS.map((m) => (
+                    <Choice
+                      key={m.id}
+                      id={`ck-pay-${m.id}`}
+                      selected={paymentMethod === m.id}
+                      onSelect={() => setPaymentMethod(m.id)}
+                      icon={<PaymentLogo method={m} />}
+                    >
+                      <b className="text-sm font-medium">{m.title}</b>
+                      <span className="text-xs text-muted-foreground">
+                        {m.description}
+                      </span>
+                    </Choice>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -737,8 +766,8 @@ export function CheckoutFlow({
             <span>{formatToman(total)}</span>
           </div>
           <p className="-mt-1 text-xs leading-6 text-muted-foreground">
-            هزینه‌ی ارسال در این مبلغ نیست؛ هنگام تحویل مرسوله به پست یا تیپاکس
-            پرداخت می‌شود.
+            هزینه‌ی ارسال در این مبلغ نیست؛ هنگام تحویل مرسوله به حمل‌کننده
+            (پست، تیپاکس و…) پرداخت می‌شود.
           </p>
 
           <div className="flex flex-col gap-2.5">
@@ -791,6 +820,26 @@ export function CheckoutFlow({
         </aside>
       </div>
     </Shell>
+  );
+}
+
+/** The payment method's picture from `public/`; a card icon when the file isn't there. */
+function PaymentLogo({ method }: { method: PaymentMethodOption }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <CreditCard className="size-5" strokeWidth={1.4} />;
+  }
+  return (
+    <Image
+      src={method.logo}
+      alt=""
+      width={44}
+      height={44}
+      // A small logo straight from public/ — no need for the image optimizer (which also refuses SVG).
+      unoptimized
+      onError={() => setFailed(true)}
+      className="size-11 shrink-0 object-contain"
+    />
   );
 }
 

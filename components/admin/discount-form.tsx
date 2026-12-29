@@ -27,6 +27,17 @@ import {
 const numberInput =
   "text-end appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
+type Audience = "ALL" | "USER" | "RETURNING" | "FIRST_PURCHASE";
+
+const AUDIENCE_HINT: Record<Audience, string> = {
+  ALL: "هر کاربر وارد‌شده می‌تواند یک‌بار از این کد استفاده کند.",
+  USER: "فقط همین کاربر پس از ورود به حساب خود می‌تواند از کد استفاده کند.",
+  RETURNING:
+    "فقط کاربرانی که پیش‌تر دست‌کم یک سفارش پرداخت‌شده از سایت دارند (سفارش حضوری، پرداخت‌نشده، لغوشده و مرجوع‌شده حساب نمی‌شوند). کاربرِ واردنشده باید اول وارد شود.",
+  FIRST_PURCHASE:
+    "فقط کاربرانی که تا امروز هیچ خرید پرداخت‌شده‌ای از سایت نداشته‌اند. کاربرِ واردنشده باید اول وارد شود.",
+};
+
 function Section({
   title,
   hint,
@@ -78,9 +89,15 @@ export function DiscountForm({
     discount?.productIds ?? [],
   );
 
-  // Who: every customer, or exactly one.
-  const [audience, setAudience] = useState<"ALL" | "USER">(
-    discount?.targetUser ? "USER" : "ALL",
+  // Who: every customer, exactly one, those who bought before, or those who never have.
+  const [audience, setAudience] = useState<Audience>(
+    discount?.targetUser
+      ? "USER"
+      : discount?.audience === "RETURNING"
+        ? "RETURNING"
+        : discount?.audience === "FIRST_PURCHASE"
+          ? "FIRST_PURCHASE"
+          : "ALL",
   );
   const [targetUser, setTargetUser] = useState<DiscountTargetUser | null>(
     discount?.targetUser ?? null,
@@ -134,6 +151,10 @@ export function DiscountForm({
       scope,
       productIds: scope === "PRODUCTS" ? productIds : [],
       targetUserId: audience === "USER" ? (targetUser?.id ?? null) : null,
+      audience:
+        audience === "RETURNING" || audience === "FIRST_PURCHASE"
+          ? audience
+          : "ANY",
       startsAt: period === "RANGE" ? startsAt || null : null,
       expiresAt: period === "RANGE" ? expiresAt || null : null,
       isActive,
@@ -228,11 +249,7 @@ export function DiscountForm({
 
       <Section
         title="چه کسانی می‌توانند استفاده کنند"
-        hint={
-          audience === "USER"
-            ? "فقط همین کاربر پس از ورود به حساب خود می‌تواند از کد استفاده کند."
-            : "هر کاربر وارد‌شده می‌تواند یک‌بار از این کد استفاده کند."
-        }
+        hint={AUDIENCE_HINT[audience]}
       >
         <SegmentedControl
           label="مخاطب کد تخفیف"
@@ -241,13 +258,15 @@ export function DiscountForm({
           options={[
             { value: "ALL", label: "همه‌ی کاربران" },
             { value: "USER", label: "یک کاربر مشخص" },
+            { value: "RETURNING", label: "مشتریان قبلی" },
+            { value: "FIRST_PURCHASE", label: "اولین خرید" },
           ]}
         />
         {audience === "USER" && (
           <DiscountUserPicker value={targetUser} onChange={setTargetUser} />
         )}
         <p className="text-xs leading-6 text-muted-foreground">
-          در هر دو حالت، هر کاربر فقط یک‌بار می‌تواند از کد استفاده کند؛ کد
+          در همه‌ی حالت‌ها، هر کاربر فقط یک‌بار می‌تواند از کد استفاده کند؛ کد
           زمانی برای او مصرف می‌شود که خریدش با پرداخت کامل نهایی شود. ثبت سفارش
           بدون پرداخت یا پرداخت ناموفق، کد را مصرف نمی‌کند.
         </p>

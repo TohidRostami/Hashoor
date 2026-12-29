@@ -117,7 +117,7 @@ export function buildInvoiceView(order: InvoiceOrder): InvoiceView {
           order.address.landline ? { label: "تلفن ثابت", value: phone(order.address.landline), ltr: true } : null,
           { label: "استان / شهر", value: `${order.address.province}، ${order.address.city}` },
           { label: "نشانی", value: order.address.addressLine },
-          { label: "کد پستی", value: phone(order.address.postalCode), ltr: true },
+          order.address.postalCode ? { label: "کد پستی", value: phone(order.address.postalCode), ltr: true } : null,
           { label: "روش ارسال", value: shippingMethodLabel(order.shippingMethod) ?? DASH },
         ]),
         note: order.shippingMethod ? SHIPPING_COLLECT_NOTE : null,

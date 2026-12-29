@@ -384,8 +384,10 @@ model Order {
   subtotal       Int
   discountAmount Int         @default(0)
   shippingCost   Int         @default(0)
-  // POST | TIPAX — both are پس‌کرایه (the customer pays the carrier on delivery),
-  // so shippingCost stays 0. Null for in-person sales and orders from before this existed.
+  // The chosen carrier's title when the order was placed (e.g. "پست") — a copy,
+  // not a reference to ShippingMethod; orders from before that table existed hold
+  // "POST" / "TIPAX". All carriers are پس‌کرایه (the customer pays the carrier on
+  // delivery), so shippingCost stays 0. Null for in-person sales and older orders.
   shippingMethod String?
   total          Int
   discountCodeId String?
@@ -409,6 +411,24 @@ model Order {
   @@index([source])
   @@index([gatewayRef])
   @@map("order")
+}
+
+// The carriers a customer can choose at checkout — managed by the admin in
+// /admin/settings. Every one of them is پس‌کرایه (see lib/shipping-methods.ts).
+// Order.shippingMethod stores the method's TITLE as it was when the order was
+// placed (older orders hold "POST" / "TIPAX"), so renaming or deleting a
+// method never rewrites what past orders show.
+model ShippingMethod {
+  id          String   @id @default(cuid())
+  title       String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("shipping_method")
 }
 
 model OrderItem {
@@ -444,6 +464,18 @@ enum DiscountScope {
   PRODUCTS
 }
 
+// Which customers a code is open to, besides the "one specific user" case
+// (that one is DiscountCode.targetUserId). Both rules look only at ONLINE
+// orders that were really paid — PAID, PROCESSING, SHIPPED or DELIVERED.
+enum DiscountAudience {
+  // No extra rule.
+  ANY
+  // «مشتریان قبلی»: only customers with at least one such order.
+  RETURNING
+  // «اولین خرید»: only customers with none yet.
+  FIRST_PURCHASE
+}
+
 model DiscountCode {
   id            String        @id @default(cuid())
   code          String        @unique
@@ -457,6 +489,9 @@ model DiscountCode {
   scope         DiscountScope @default(ALL)
   // null = any signed-in customer may use it; otherwise only this user.
   targetUserId  String?
+  // Extra rule about the customer's purchase history (see DiscountAudience).
+  // Left at ANY whenever targetUserId is set.
+  audience      DiscountAudience @default(ANY)
   // Validity window. Both null = valid any time, forever.
   startsAt      DateTime?
   expiresAt     DateTime?

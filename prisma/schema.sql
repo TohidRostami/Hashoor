@@ -215,6 +215,16 @@ CREATE TABLE IF NOT EXISTS "order" (
   CONSTRAINT "order_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "discount_code" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS "shipping_method" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "title" TEXT NOT NULL,
+  "description" TEXT,
+  "isActive" BOOLEAN NOT NULL DEFAULT true,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" DATETIME NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS "order_item" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "orderId" TEXT NOT NULL,
@@ -240,6 +250,7 @@ CREATE TABLE IF NOT EXISTS "discount_code" (
   "minOrderTotal" INTEGER,
   "scope" TEXT NOT NULL DEFAULT 'ALL',
   "targetUserId" TEXT,
+  "audience" TEXT NOT NULL DEFAULT 'ANY',
   "startsAt" DATETIME,
   "expiresAt" DATETIME,
   "isActive" BOOLEAN NOT NULL DEFAULT true,
@@ -323,6 +334,8 @@ CREATE INDEX IF NOT EXISTS "order_userId_idx" ON "order"("userId");
 CREATE INDEX IF NOT EXISTS "order_status_createdAt_idx" ON "order"("status", "createdAt");
 CREATE INDEX IF NOT EXISTS "order_source_idx" ON "order"("source");
 CREATE INDEX IF NOT EXISTS "order_gatewayRef_idx" ON "order"("gatewayRef");
+CREATE UNIQUE INDEX IF NOT EXISTS "shipping_method_title_key" ON "shipping_method"("title");
+CREATE INDEX IF NOT EXISTS "shipping_method_isActive_sortOrder_idx" ON "shipping_method"("isActive", "sortOrder");
 CREATE INDEX IF NOT EXISTS "order_item_orderId_idx" ON "order_item"("orderId");
 CREATE INDEX IF NOT EXISTS "order_item_productId_idx" ON "order_item"("productId");
 CREATE INDEX IF NOT EXISTS "order_item_variantId_idx" ON "order_item"("variantId");

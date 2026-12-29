@@ -6,14 +6,18 @@ import type { OrderStatus, Prisma } from "@/lib/generated/prisma";
 type Tx = Prisma.TransactionClient;
 
 /**
- * How long an unpaid order may keep its stock reserved. Deliberately much
- * longer than a payment-gateway session (~15 minutes), so a customer who is
- * still paying is never cancelled underneath.
+ * How long an unpaid order may keep its stock reserved: 20 minutes. Nothing
+ * runs on a timer — expireStaleOrders() cancels the orders that are older than
+ * this the next time a customer places an order. A customer who still pays
+ * after their order was cancelled is honoured by markOrderPaid() below.
  */
-export const PENDING_ORDER_TTL_MS = 60 * 60 * 1000;
+export const PENDING_ORDER_TTL_MS = 20 * 60 * 1000;
 
 /** Puts every reserved unit of an order back on the shelf. */
-export async function releaseOrderStock(tx: Tx, orderId: string): Promise<void> {
+export async function releaseOrderStock(
+  tx: Tx,
+  orderId: string,
+): Promise<void> {
   const items = await tx.orderItem.findMany({
     where: { orderId, variantId: { not: null } },
     select: { productId: true, variantId: true, quantity: true },
@@ -89,7 +93,11 @@ export async function markOrderPaid(
 ): Promise<MarkPaidResult> {
   const moved = await prisma.order.updateMany({
     where: { id: orderId, status: "PENDING_PAYMENT" },
-    data: { status: "PAID", paidAt: new Date(), paymentRefId: paymentRefId ?? null },
+    data: {
+      status: "PAID",
+      paidAt: new Date(),
+      paymentRefId: paymentRefId ?? null,
+    },
   });
   if (moved.count === 1) {
     await consumeDiscount(orderId);
@@ -111,18 +119,27 @@ export async function markOrderPaid(
     await prisma.$transaction(async (tx) => {
       await tx.order.update({
         where: { id: orderId },
-        data: { status: "PAID", paidAt: new Date(), paymentRefId: paymentRefId ?? null },
+        data: {
+          status: "PAID",
+          paidAt: new Date(),
+          paymentRefId: paymentRefId ?? null,
+        },
       });
       const items = await tx.orderItem.findMany({
         where: { orderId, variantId: { not: null } },
         select: { productId: true, variantId: true, quantity: true },
       });
       for (const item of items) {
-        const v = await tx.productVariant.findUnique({ where: { id: item.variantId! } });
+        const v = await tx.productVariant.findUnique({
+          where: { id: item.variantId! },
+        });
         if (!v) continue;
         await tx.productVariant.update({
           where: { id: v.id },
-          data: { stock: Math.max(0, v.stock - item.quantity), version: { increment: 1 } },
+          data: {
+            stock: Math.max(0, v.stock - item.quantity),
+            version: { increment: 1 },
+          },
         });
       }
       for (const productId of new Set(items.map((i) => i.productId))) {
@@ -146,12 +163,18 @@ export async function consumeDiscount(orderId: string): Promise<void> {
   try {
     await recordDiscountRedemption(orderId);
   } catch (e) {
-    console.error(`[orders] couldn't record the discount use for order ${orderId}:`, e);
+    console.error(
+      `[orders] couldn't record the discount use for order ${orderId}:`,
+      e,
+    );
   }
 }
 
 /** Cancels unpaid orders that outlived the reservation window. */
-export async function expireStaleOrders(now = new Date(), limit = 25): Promise<number> {
+export async function expireStaleOrders(
+  now = new Date(),
+  limit = 25,
+): Promise<number> {
   const stale = await prisma.order.findMany({
     where: {
       status: "PENDING_PAYMENT",

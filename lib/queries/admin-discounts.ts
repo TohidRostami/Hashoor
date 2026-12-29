@@ -21,6 +21,8 @@ export type DiscountCodeRow = {
   scope: "ALL" | "PRODUCTS";
   productIds: string[];
   targetUser: DiscountTargetUser | null;
+  /** «مشتریان قبلی» / «اولین خرید» — ANY when the code has no such rule (or is for one user). */
+  audience: "ANY" | "RETURNING" | "FIRST_PURCHASE";
   /** ISO timestamps (plain strings, so they pass from server to client components untouched). */
   startsAt: string | null;
   expiresAt: string | null;
@@ -61,6 +63,7 @@ function toRow(c: Found): DiscountCodeRow {
     scope: c.scope,
     productIds: c.products.map((p) => p.productId),
     targetUser: c.targetUser,
+    audience: c.audience,
     startsAt: c.startsAt?.toISOString() ?? null,
     expiresAt: c.expiresAt?.toISOString() ?? null,
     isActive: c.isActive,

@@ -7,10 +7,7 @@ import { syncProductInStock } from "@/lib/inventory";
 import { generateOrderNumber } from "@/lib/order-number";
 import { expireStaleOrders, failPendingOrder } from "@/lib/orders/lifecycle";
 import { formatPrice } from "@/lib/format";
-import {
-  SHIPPING_METHOD_IDS,
-  type ShippingMethodId,
-} from "@/lib/shipping-methods";
+import { findActiveShippingMethod } from "@/lib/queries/shipping-methods";
 import { MAX_LINE_QUANTITY } from "@/lib/product-constants";
 import { Prisma } from "@/lib/generated/prisma";
 
@@ -32,10 +29,15 @@ export const checkoutItemsSchema = z
   .min(1, "سبد خرید خالی است.")
   .max(40);
 
-/** Required: the carrier has to be known to send the parcel. */
-export const shippingMethodSchema = z.enum(SHIPPING_METHOD_IDS, {
-  error: "روش ارسال را انتخاب کنید.",
-});
+/**
+ * Required: the carrier has to be known to send the parcel. This only checks
+ * the shape; whether the carrier still exists and is switched on is looked up
+ * in the database (the admin can change the list at any time).
+ */
+export const shippingMethodSchema = z
+  .string({ error: "روش ارسال را انتخاب کنید." })
+  .min(1, "روش ارسال را انتخاب کنید.")
+  .max(64, "روش ارسال را انتخاب کنید.");
 
 export type CreatedOrder = {
   id: string;
@@ -102,7 +104,17 @@ export async function createOrder(params: {
         methodParsed.error.issues[0]?.message ?? "روش ارسال را انتخاب کنید.",
     };
   }
-  const shippingMethod: ShippingMethodId = methodParsed.data;
+  const carrier = await findActiveShippingMethod(methodParsed.data);
+  if (!carrier) {
+    return {
+      ok: false,
+      error:
+        "روش ارسال انتخاب‌شده دیگر در دسترس نیست. لطفاً روش ارسال را دوباره انتخاب کنید.",
+    };
+  }
+  // The order keeps the carrier's title as a copy, so renaming or deleting the
+  // carrier later doesn't change what this order shows.
+  const shippingMethod = carrier.title;
 
   // The same variant sent twice must not slip past the per-line cap.
   const merged = new Map<

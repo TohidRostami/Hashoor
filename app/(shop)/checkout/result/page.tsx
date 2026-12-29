@@ -128,7 +128,7 @@ export default async function CheckoutResultPage({
         {state === "pending" && order?.gatewayRef && (
           // Re-runs the (idempotent) server-side verification.
           <a
-            href={`/api/payment/callback?Authority=${encodeURIComponent(order.gatewayRef)}&Status=OK`}
+            href={`/api/payment?trackId=${encodeURIComponent(order.gatewayRef)}`}
             className="rounded-sm bg-ink px-7 py-3.5 text-sm text-paper transition-colors hover:bg-ink/90"
           >
             بررسی مجدد پرداخت

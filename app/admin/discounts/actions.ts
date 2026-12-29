@@ -19,6 +19,12 @@ export type DiscountFormInput = {
   productIds: string[];
   /** null: every customer. Otherwise only this user may use the code. */
   targetUserId: string | null;
+  /**
+   * ANY: no extra rule · RETURNING: only customers with a paid online order ·
+   * FIRST_PURCHASE: only customers with none. Ignored (stored as ANY) when
+   * `targetUserId` is set.
+   */
+  audience: "ANY" | "RETURNING" | "FIRST_PURCHASE";
   /** Gregorian "YYYY-MM-DD" days (what the Jalali picker produces), read as Tehran calendar days. null = no limit on that side. */
   startsAt: string | null;
   expiresAt: string | null;
@@ -58,6 +64,9 @@ async function validate(input: DiscountFormInput): Promise<string | null> {
       return "یکی از محصولات انتخاب‌شده پیدا نشد.";
   }
 
+  if (!["ANY", "RETURNING", "FIRST_PURCHASE"].includes(input.audience))
+    return "مخاطب کد تخفیف نامعتبر است.";
+
   if (input.targetUserId) {
     const user = await prisma.user.findUnique({
       where: { id: input.targetUserId },
@@ -85,6 +94,8 @@ function toData(input: DiscountFormInput) {
     minOrderTotal: input.minOrderTotal,
     scope: input.scope,
     targetUserId: input.targetUserId,
+    // A code for one specific user has no purchase-history rule on top.
+    audience: input.targetUserId ? ("ANY" as const) : input.audience,
     // A day-granular window, in Tehran time: valid from the first moment of the start day
     // until the last moment of the end day.
     startsAt: input.startsAt ? tehranDayStart(input.startsAt) : null,

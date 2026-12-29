@@ -123,9 +123,11 @@ export default async function OrderDetailPage({
               {order.address.province}، {order.address.city}،{" "}
               {order.address.addressLine}
             </span>
-            <span className="text-muted-foreground">
-              کد پستی {toPersianDigits(order.address.postalCode)}
-            </span>
+            {order.address.postalCode && (
+              <span className="text-muted-foreground">
+                کد پستی {toPersianDigits(order.address.postalCode)}
+              </span>
+            )}
             {shippingMethodLabel(order.shippingMethod) && (
               <span className="mt-1 border-t border-hairline pt-2">
                 روش ارسال:{" "}

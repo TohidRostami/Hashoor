@@ -3,7 +3,6 @@
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { createOrder } from "@/lib/orders/create-order";
-import type { ShippingMethodId } from "@/lib/shipping-methods";
 import { failPendingOrder } from "@/lib/orders/lifecycle";
 import { markOrderPaid } from "@/lib/order-notifications";
 import { initiatePayment, isSimulatorEnabled } from "@/lib/payment";
@@ -31,7 +30,8 @@ export type PlaceOrderResult =
 export async function placeOrder(
   items: CheckoutItem[],
   address: AddressFields,
-  shippingMethod: ShippingMethodId | null,
+  /** The id of one of the carriers listed on the checkout page (validated again inside createOrder). */
+  shippingMethod: string | null,
   discountCode?: string | null,
 ): Promise<PlaceOrderResult> {
   const session = await getSession();

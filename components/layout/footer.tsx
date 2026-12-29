@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { siteConfig } from "@/lib/content";
 import { toPersianDigits } from "@/lib/format";
 import { EnamadSeal } from "../shared/enamad-seal";
+import { ZibalTrustSeal } from "../shared/zibal-trust-seal";
 
 const trustItems = [
   { icon: Truck, label: "ارسال به سراسر ایران" },
@@ -43,6 +44,7 @@ export function SiteFooter() {
                 <FaWhatsapp size={30} />
               </Link>
               <EnamadSeal />
+              <ZibalTrustSeal />
             </div>
           </div>
 

@@ -38,6 +38,8 @@ export type DiscountRow = {
   productIds: string[];
   /** null = open to every signed-in customer. */
   targetUserId: string | null;
+  /** An extra rule about the customer's purchase history; ANY = none. */
+  audience: DiscountAudienceKind;
   startsAt: Date | null;
   expiresAt: Date | null;
   isActive: boolean;
@@ -49,9 +51,30 @@ export type DiscountViewer = {
   userId: string | null;
   /** This customer has already completed a purchase with the code. */
   hasRedeemed: boolean;
+  /** This customer has at least one paid online order (see PAID_ORDER_STATUSES). Only looked up for codes that care. */
+  hasPurchased: boolean;
 };
 
-export const GUEST: DiscountViewer = { userId: null, hasRedeemed: false };
+export const GUEST: DiscountViewer = {
+  userId: null,
+  hasRedeemed: false,
+  hasPurchased: false,
+};
+
+/** Who a code is open to, beyond the "one specific user" case. */
+export type DiscountAudienceKind = "ANY" | "RETURNING" | "FIRST_PURCHASE";
+
+/**
+ * What counts as "has bought from the site": an ONLINE order that was really
+ * paid. Unpaid, cancelled and refunded orders don't count, and neither do
+ * in-person sales.
+ */
+export const PAID_ORDER_STATUSES = [
+  "PAID",
+  "PROCESSING",
+  "SHIPPED",
+  "DELIVERED",
+] as const;
 
 export function normalizeDiscountCode(code: string): string {
   return code.trim().toUpperCase();
@@ -105,6 +128,32 @@ export function evaluateDiscount(
     };
   }
 
+  // «مشتریان قبلی» / «اولین خرید»: decided by the customer's paid online orders,
+  // so a visitor who isn't signed in can't be judged either way.
+  if (discount.audience !== "ANY") {
+    if (!viewer.userId) {
+      return {
+        valid: false,
+        error:
+          "برای استفاده از این کد تخفیف ابتدا وارد حساب کاربری خود شوید.",
+      };
+    }
+    if (discount.audience === "RETURNING" && !viewer.hasPurchased) {
+      return {
+        valid: false,
+        error:
+          "این کد تخفیف فقط برای مشتریانی است که پیش‌تر از سایت خرید کرده‌اند.",
+      };
+    }
+    if (discount.audience === "FIRST_PURCHASE" && viewer.hasPurchased) {
+      return {
+        valid: false,
+        error:
+          "این کد تخفیف فقط برای اولین خرید از سایت است و شما پیش‌تر خرید کرده‌اید.",
+      };
+    }
+  }
+
   if (discount.maxUses != null && discount.usedCount >= discount.maxUses) {
     return {
       valid: false,
@@ -153,7 +202,11 @@ export async function loadDiscount(
     where: { code },
     include: { products: { select: { productId: true } } },
   });
-  if (!found) return { row: null, viewer: { userId, hasRedeemed: false } };
+  if (!found)
+    return {
+      row: null,
+      viewer: { userId, hasRedeemed: false, hasPurchased: false },
+    };
 
   const redeemed = userId
     ? await db.discountRedemption.findUnique({
@@ -162,10 +215,27 @@ export async function loadDiscount(
       })
     : null;
 
+  // Purchase history is only worth a query for codes that depend on it.
+  const purchased =
+    userId && found.audience !== "ANY"
+      ? await db.order.findFirst({
+          where: {
+            userId,
+            source: "ONLINE",
+            status: { in: [...PAID_ORDER_STATUSES] },
+          },
+          select: { id: true },
+        })
+      : null;
+
   const { products, ...rest } = found;
   return {
     row: { ...rest, productIds: products.map((p) => p.productId) },
-    viewer: { userId, hasRedeemed: redeemed != null },
+    viewer: {
+      userId,
+      hasRedeemed: redeemed != null,
+      hasPurchased: purchased != null,
+    },
   };
 }
 

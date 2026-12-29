@@ -30,8 +30,8 @@ export function AddressList({ addresses: initial }: { addresses: Address[] }) {
                   {addr.fullName} · {addr.phone}
                 </div>
                 <div>
-                  {addr.province}، {addr.city}، {addr.addressLine} —{" "}
-                  {addr.postalCode}
+                  {addr.province}، {addr.city}، {addr.addressLine}
+                  {addr.postalCode && <> — {addr.postalCode}</>}
                 </div>
               </div>
             </div>

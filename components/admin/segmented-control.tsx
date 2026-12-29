@@ -19,8 +19,16 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="grid gap-2"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      // Up to three options share one row; more of them wrap into two columns on a phone.
+      className={cn(
+        "grid gap-2",
+        options.length > 3 && "grid-cols-2 sm:grid-cols-4",
+      )}
+      style={
+        options.length > 3
+          ? undefined
+          : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }
+      }
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -32,7 +40,7 @@ export function SegmentedControl<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-11 rounded-md border px-3 text-sm transition-colors outline-none",
+              "min-h-11 rounded-md border px-3 py-2 text-sm transition-colors outline-none",
               "focus-visible:ring-2 focus-visible:ring-ring/40",
               active
                 ? "border-foreground bg-foreground text-background"

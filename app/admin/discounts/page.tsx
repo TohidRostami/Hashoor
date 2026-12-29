@@ -34,6 +34,12 @@ const STATUS: Record<
   expired: { label: "منقضی", variant: "outline" },
 };
 
+const AUDIENCE_LABEL: Record<DiscountCodeRow["audience"], string> = {
+  ANY: "همه‌ی کاربران",
+  RETURNING: "مشتریان قبلی",
+  FIRST_PURCHASE: "اولین خرید",
+};
+
 function periodText(c: DiscountCodeRow): string {
   if (!c.startsAt && !c.expiresAt) return "همیشه معتبر";
   if (c.startsAt && c.expiresAt)
@@ -106,7 +112,7 @@ export default async function AdminDiscountsPage() {
                         {c.targetUser.name}
                       </span>
                     ) : (
-                      "همه‌ی کاربران"
+                      AUDIENCE_LABEL[c.audience]
                     )}
                   </TableCell>
                   <TableCell className="text-center text-xs text-muted-foreground">

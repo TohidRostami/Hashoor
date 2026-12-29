@@ -92,9 +92,12 @@ export const addressSchema = z.object({
     (v) => (typeof v === "string" ? v.trim() : v),
     z.string().min(2, "شهر را وارد کنید.").max(60),
   ),
+  // Optional: left empty it is saved as "" (the column can't be NULL). Typed, it must be 10 digits.
   postalCode: z.preprocess(
-    latin,
-    z.string().regex(/^\d{10}$/, "کد پستی باید ۱۰ رقم باشد."),
+    (v) => (v == null ? "" : latin(v)),
+    z
+      .string()
+      .refine((v) => v === "" || /^\d{10}$/.test(v), "کد پستی باید ۱۰ رقم باشد."),
   ),
   addressLine: z.preprocess(
     (v) => (typeof v === "string" ? v.trim() : v),
@@ -185,12 +188,12 @@ export const checkoutAddressSchema = addressSchema
           : typeof v === "string"
             ? toLatinDigits(v).replace(/[\s\-\u200c]/g, "")
             : v,
+      // Optional: empty is fine (saved as ""). Anything typed must be a real 10-digit postal code.
       z
         .string()
-        .min(1, "کد پستی را وارد کنید.")
-        .regex(/^\d{10}$/, "کد پستی باید دقیقاً ۱۰ رقم باشد.")
-        .regex(
-          POSTAL_CODE_PATTERN,
+        .refine((v) => v === "" || /^\d{10}$/.test(v), "کد پستی باید دقیقاً ۱۰ رقم باشد.")
+        .refine(
+          (v) => v === "" || POSTAL_CODE_PATTERN.test(v),
           "این کد پستی معتبر نیست؛ لطفاً دوباره بررسی کنید.",
         ),
     ),

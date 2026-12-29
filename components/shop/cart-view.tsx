@@ -49,6 +49,16 @@ export function CartView({ shipping }: { shipping: ShippingRule }) {
   // Keep an applied code honest as the cart changes (minimum order, which products are in it, expiry…).
   useDiscountSync((text) => setMessage({ text, ok: false }));
 
+  // «کد X اعمال شد» only makes sense while that code is applied — however it
+  // goes away (the حذف button, or the sync above dropping it), the success
+  // message goes with it. Errors stay until the next attempt.
+  const shownMessage = message && (!message.ok || discount) ? message : null;
+
+  function removeDiscount() {
+    setDiscount(null);
+    setMessage(null);
+  }
+
   async function apply() {
     if (!code.trim()) return;
     setApplying(true);
@@ -232,13 +242,18 @@ export function CartView({ shipping }: { shipping: ShippingRule }) {
                 <div className="flex justify-between">
                   <div>
                     <span className="flex items-center gap-2">تخفیف کد:</span>
-                    <span className="text-xs font-nums text-sale ml-1">{discount.code}</span>
+                    <span className="text-xs font-nums text-sale ml-1">
+                      {discount.code}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setDiscount(null)}
+                      onClick={removeDiscount}
                       className="text-xs underline"
                     >
-                      <Trash2 className="size-[18px] cursor-pointer" strokeWidth={1.5} />
+                      <Trash2
+                        className="size-[18px] cursor-pointer"
+                        strokeWidth={1.5}
+                      />
                     </button>
                   </div>
                   <span>−{formatToman(discountAmount)}</span>
@@ -275,12 +290,12 @@ export function CartView({ shipping }: { shipping: ShippingRule }) {
                 </div>
               </div>
             )}
-            {message && (
+            {shownMessage && (
               <span
                 role="status"
-                className={`-mt-1.5 text-xs ${message.ok ? "text-success" : "text-sale"}`}
+                className={`-mt-1.5 text-xs ${shownMessage.ok ? "text-success" : "text-sale"}`}
               >
-                {message.text}
+                {shownMessage.text}
               </span>
             )}
 
