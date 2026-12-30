@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
 // website registered for the gateway, so it stays empty on localhost.
 //
 // zibal.ir is allowed in the Content-Security-Policy in next.config.ts.
-const SEAL_ID = "CTjkueXoOGPdvs4yEFExpw";
+const SEAL_ID = "rslXZm-UQm9OkeClX_PZOg";
 const INTEGRITY =
   "sha384-jXlaiy/Bsd7yaQjn3w/hIjhgGbG6mfLE0aGbMpoIhJHqO/wcm70+ZPHftRioLPF9";
 
