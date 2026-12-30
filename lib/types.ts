@@ -35,6 +35,7 @@ export type ProductDTO = {
   metaTitle: string | null;
   metaDescription: string | null;
   inStock: boolean; // <-- new
+  sku?: string | null;
   category: CategoryDTO;
   images: ProductImageDTO[];
   colors: ColorDTO[];

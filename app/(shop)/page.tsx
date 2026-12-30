@@ -5,43 +5,77 @@ import { CategoriesSection } from "@/components/home/categories-section";
 import { FeaturedProducts } from "@/components/home/featured-products";
 import { PhilosophySection } from "@/components/home/philosophy-section";
 import { NewsletterSection } from "@/components/home/newsletter-section";
+import { JsonLd } from "@/components/seo/json-ld";
 import { siteConfig } from "@/lib/content";
+import {
+  absoluteUrl,
+  openGraphFor,
+  realAddress,
+  realPhone,
+  twitterFor,
+} from "@/lib/seo";
 
-// Previously absent entirely, so the homepage — the single most
-// important page on the site — fell back to the root layout's generic
-// site-wide default instead of having its own tailored title/description.
 export const metadata: Metadata = {
-  title: siteConfig.seo.defaultTitle,
+  // `absolute`: the default title already ends with the brand name, so the
+  // "%s | هاشور" template must not be added a second time.
+  title: { absolute: siteConfig.seo.defaultTitle },
   description: siteConfig.seo.defaultDescription,
   alternates: { canonical: "/" },
+  openGraph: openGraphFor({
+    path: "/",
+    title: siteConfig.seo.defaultTitle,
+    description: siteConfig.seo.defaultDescription,
+  }),
+  twitter: twitterFor({
+    title: siteConfig.seo.defaultTitle,
+    description: siteConfig.seo.defaultDescription,
+  }),
 };
 
 export default function HomePage() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ClothingStore",
+  const base = siteConfig.site.url;
+  const phone = realPhone(siteConfig.contact.phone);
+  const address = realAddress(siteConfig.contact.address);
+  const sameAs = Object.values(siteConfig.social).filter(Boolean);
+
+  // Only facts that are true go in: the contact fields in
+  // content/site-config.json are template placeholders until replaced
+  // (see realPhone/realAddress in lib/seo.ts), so they're skipped until then.
+  const organization = {
+    "@type": "Organization",
+    "@id": `${base}/#organization`,
     name: siteConfig.site.name,
     alternateName: siteConfig.site.nameLatin,
     description: siteConfig.site.description,
-    url: siteConfig.site.url,
-    telephone: siteConfig.contact.phone,
-    address: {
-      "@type": "PostalAddress",
-      // Was hardcoded to "Tehran" regardless of the store's actual
-      // location — now reflects whatever's actually configured.
-      // ⚠️ content/site-config.json's contact.address is still a
-      // placeholder ("تهران، خیابان نمونه، پلاک ۰") — replace it with
-      // the real address for this to be accurate.
-      streetAddress: siteConfig.contact.address,
-      addressCountry: "IR",
-    },
+    url: base,
+    logo: absoluteUrl("/logo.png"),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    ...(phone ? { telephone: phone } : {}),
+    ...(address
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: address,
+            addressCountry: "IR",
+          },
+        }
+      : {}),
+  };
+
+  const website = {
+    "@type": "WebSite",
+    "@id": `${base}/#website`,
+    url: base,
+    name: siteConfig.site.name,
+    alternateName: siteConfig.site.nameLatin,
+    inLanguage: "fa-IR",
+    publisher: { "@id": `${base}/#organization` },
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      <JsonLd
+        data={{ "@context": "https://schema.org", "@graph": [organization, website] }}
       />
       <Hero />
       <ValueProps />

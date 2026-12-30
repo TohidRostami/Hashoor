@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/lib/content";
+import { openGraphFor, twitterFor } from "@/lib/seo";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,20 +15,30 @@ export const metadata: Metadata = {
     template: siteConfig.seo.titleTemplate,
   },
   description: siteConfig.seo.defaultDescription,
+  applicationName: siteConfig.site.name,
   keywords: siteConfig.site.keywords,
-  openGraph: {
-    type: "website",
-    locale: "fa_IR",
-    siteName: siteConfig.site.name,
+  // Every page is its own canonical ("./" = the page's own path, without
+  // the query string). Pages that need something else (the paginated
+  // listings, the product pages) set their own.
+  alternates: { canonical: "./" },
+  openGraph: openGraphFor({
+    path: "./",
     title: siteConfig.seo.defaultTitle,
     description: siteConfig.seo.defaultDescription,
-  },
-  twitter: {
-    card: "summary_large_image",
+  }),
+  twitter: twitterFor({
     title: siteConfig.seo.defaultTitle,
     description: siteConfig.seo.defaultDescription,
+  }),
+  // Search Console / Bing Webmaster ownership tags. Set
+  // GOOGLE_SITE_VERIFICATION / BING_SITE_VERIFICATION in .env to the
+  // "content" value they give you; nothing is rendered while they are unset.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+      : undefined,
   },
-  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "شرایط مرجوعی",
   description: "شرایط و مراحل مرجوعی یا تعویض کالا در فروشگاه هاشور.",
-};
+  path: "/returns",
+});
 
 export default function ReturnsPage() {
   return (

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { ChevronDown } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "سوالات متداول",
   description: "پاسخ سوالات پرتکرار درباره سفارش، ارسال و مرجوعی کالا در هاشور.",
-};
+  path: "/faq",
+});
 
 const FAQS = [
   {

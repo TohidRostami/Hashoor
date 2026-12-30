@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/content";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "حریم خصوصی",
   description: `سیاست حریم خصوصی فروشگاه ${siteConfig.site.name}.`,
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

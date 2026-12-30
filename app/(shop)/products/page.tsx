@@ -4,13 +4,14 @@ import {
   ProductsListing,
   type ProductsListingSearchParams,
 } from "@/components/shop/products-listing";
-
-export const metadata: Metadata = {
-  title: "محصولات",
-  description:
-    "همه‌ی محصولات فروشگاه هاشور — پوشاک مردانه با طراحی مینیمال و پارچه‌ی باکیفیت.",
-  alternates: { canonical: "/products" },
-};
+import {
+  listingMetadata,
+  listingPage,
+  listingPath,
+  openGraphFor,
+  pageTitleSuffix,
+  twitterFor,
+} from "@/lib/seo";
 
 type ProductsPageSearchParams = ProductsListingSearchParams & {
   /** Legacy only — old links/bookmarks used ?category=slug. Redirected
@@ -19,6 +20,29 @@ type ProductsPageSearchParams = ProductsListingSearchParams & {
    * here, so there's a single canonical URL per category going forward. */
   category?: string;
 };
+
+const DESCRIPTION =
+  "همه‌ی محصولات فروشگاه هاشور — پوشاک مردانه با طراحی مینیمال و پارچه‌ی باکیفیت. خرید اینترنتی با ارسال به سراسر ایران.";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ProductsPageSearchParams>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const title = `خرید پوشاک مردانه${pageTitleSuffix(listingPage(sp))}`;
+  return {
+    title,
+    description: DESCRIPTION,
+    ...listingMetadata("/products", sp),
+    openGraph: openGraphFor({
+      path: listingPath("/products", sp),
+      title,
+      description: DESCRIPTION,
+    }),
+    twitter: twitterFor({ title, description: DESCRIPTION }),
+  };
+}
 
 export default async function ProductsPage({
   searchParams,

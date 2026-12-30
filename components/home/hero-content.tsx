@@ -18,20 +18,28 @@ export function HeroContent({ heroImages }: { heroImages: string[] }) {
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
+    // Nothing to rotate with fewer than two images (and `% 0` is NaN).
+    if (heroImages.length < 2) return;
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroImages.length);
     }, 5000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [heroImages.length]);
+
+  const currentImage = heroImages[currentSlide] ?? heroImages[0];
 
   return (
     <section className="relative m-4 min-h-[77vh] overflow-hidden rounded-[28px] border border-border md:min-h-[74vh]">
       {/* Background Image Slider */}
       <div className="absolute inset-0">
-        <AnimatePresence mode="sync">
+        {/* initial={false}: the first image is part of the server HTML and
+            must be visible straight away — fading it in from opacity 0 only
+            after hydration delays the page's largest paint (LCP). */}
+        <AnimatePresence mode="sync" initial={false}>
+          {currentImage && (
           <motion.div
-            key={heroImages[currentSlide]}
+            key={currentImage}
             initial={{
               opacity: 0,
               scale: 1.06,
@@ -61,7 +69,7 @@ export function HeroContent({ heroImages }: { heroImages: string[] }) {
                 single largest above-the-fold element (i.e. the one
                 most likely to be the page's LCP element). */}
             <Image
-              src={heroImages[currentSlide]}
+              src={currentImage}
               alt={`${siteConfig.site.name} — ${hero.headline}`}
               fill
               priority={currentSlide === 0}
@@ -69,6 +77,7 @@ export function HeroContent({ heroImages }: { heroImages: string[] }) {
               className="object-cover object-center"
             />
           </motion.div>
+          )}
         </AnimatePresence>
       </div>
 

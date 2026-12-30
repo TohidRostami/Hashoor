@@ -1,7 +1,12 @@
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { toVariantDTO } from "@/lib/variant-size";
 import type { CategoryDTO, ProductDTO, ProductDetailDTO } from "@/lib/types";
-import { DEFAULT_PER_PAGE, type SortOption } from "../product-constants";
+import {
+  DEFAULT_PER_PAGE,
+  PER_PAGE_OPTIONS,
+  type SortOption,
+} from "../product-constants";
 
 export type { SortOption };
 
@@ -12,19 +17,30 @@ const ORDER_BY: Record<SortOption, Record<string, "asc" | "desc">> = {
   bestseller: { isFeatured: "desc" },
 };
 
-export async function getCategories(): Promise<CategoryDTO[]> {
+// cache(): the header, the page body and generateMetadata all ask for the
+// same rows during one request — React runs the query once and shares it.
+export const getCategories = cache(async (): Promise<CategoryDTO[]> => {
   const categories = await prisma.category.findMany({
     orderBy: { sortOrder: "asc" },
   });
   return categories as unknown as CategoryDTO[];
-}
+});
 
-export async function getCategoryBySlug(
-  slug: string,
-): Promise<CategoryDTO | null> {
-  const category = await prisma.category.findUnique({ where: { slug } });
-  return category as unknown as CategoryDTO | null;
-}
+export const getCategoryBySlug = cache(
+  async (slug: string): Promise<CategoryDTO | null> => {
+    const category = await prisma.category.findUnique({ where: { slug } });
+    return category as unknown as CategoryDTO | null;
+  },
+);
+
+/** Published products in a category — used to keep empty categories out of the index. */
+export const getCategoryProductCount = cache(
+  async (slug: string): Promise<number> => {
+    return prisma.product.count({
+      where: { isPublished: true, category: { slug } },
+    });
+  },
+);
 
 export async function getFeaturedProducts(take = 4): Promise<ProductDTO[]> {
   const products = await prisma.product.findMany({
@@ -58,9 +74,15 @@ export async function getProducts(
   options: GetProductsOptions = {},
 ): Promise<GetProductsResult> {
   const { categorySlug, sort = "newest", query } = options;
-  const perPage =
-    options.perPage && options.perPage > 0 ? options.perPage : DEFAULT_PER_PAGE;
-  const page = options.page && options.page > 0 ? options.page : 1;
+  // perPage only from the values the page offers — an arbitrary
+  // ?perPage=100000 would otherwise be a heavy query and endless URL variants.
+  const perPage = (PER_PAGE_OPTIONS as readonly number[]).includes(
+    options.perPage ?? NaN,
+  )
+    ? (options.perPage as number)
+    : DEFAULT_PER_PAGE;
+  const page =
+    options.page && options.page > 0 ? Math.floor(options.page) || 1 : 1;
   const trimmedQuery = query?.trim();
 
   const where = {
@@ -98,33 +120,33 @@ export async function getProducts(
   };
 }
 
-export async function getProductBySlug(
-  slug: string,
-): Promise<ProductDetailDTO | null> {
-  const product = await prisma.product.findUnique({
-    where: { slug, isPublished: true },
-    include: {
-      category: true,
-      images: { orderBy: { sortOrder: "asc" } },
-      colors: { orderBy: { sortOrder: "asc" } },
-      variants: {
-        // `size` is the legacy store-wide size — only a fallback for rows
-        // the sizes migration has not copied yet (see lib/variant-size.ts).
-        include: { size: true, color: true },
-        orderBy: [
-          { color: { sortOrder: "asc" } },
-          { sortOrder: "asc" },
-          { size: { sortOrder: "asc" } },
-        ],
+export const getProductBySlug = cache(
+  async (slug: string): Promise<ProductDetailDTO | null> => {
+    const product = await prisma.product.findUnique({
+      where: { slug, isPublished: true },
+      include: {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" } },
+        colors: { orderBy: { sortOrder: "asc" } },
+        variants: {
+          // `size` is the legacy store-wide size — only a fallback for rows
+          // the sizes migration has not copied yet (see lib/variant-size.ts).
+          include: { size: true, color: true },
+          orderBy: [
+            { color: { sortOrder: "asc" } },
+            { sortOrder: "asc" },
+            { size: { sortOrder: "asc" } },
+          ],
+        },
       },
-    },
-  });
-  if (!product) return null;
-  return {
-    ...product,
-    variants: product.variants.map(toVariantDTO),
-  } as unknown as ProductDetailDTO;
-}
+    });
+    if (!product) return null;
+    return {
+      ...product,
+      variants: product.variants.map(toVariantDTO),
+    } as unknown as ProductDetailDTO;
+  },
+);
 
 export async function getRelatedProducts(
   productId: string,

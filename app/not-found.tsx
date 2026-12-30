@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/layout/header";
 import { SiteFooter } from "@/components/layout/footer";
 
+// Header and footer read the database — see app/(shop)/layout.tsx.
+export const dynamic = "force-dynamic";
+
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col">

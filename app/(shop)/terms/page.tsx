@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/content";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "قوانین و مقررات",
   description: `قوانین و مقررات استفاده از فروشگاه ${siteConfig.site.name}.`,
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

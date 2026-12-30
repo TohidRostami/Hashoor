@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { safeRedirect } from "@/lib/security/redirect";
 import { RegisterClient } from "./register-client";
 
-export const metadata: Metadata = { title: "ثبت‌نام" };
+export const metadata: Metadata = {
+  title: "ثبت‌نام",
+  robots: { index: false, follow: false },
+};
 
 export default async function RegisterPage({
   searchParams,

@@ -23,6 +23,13 @@ import {
   updateDiscountCode,
   type DiscountFormInput,
 } from "@/app/admin/discounts/actions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 
 const numberInput =
   "text-end appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
@@ -194,15 +201,18 @@ export function DiscountForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="type">نوع تخفیف</Label>
-          <select
-            id="type"
+          <Select
             value={type}
-            onChange={(e) => setType(e.target.value as "PERCENTAGE" | "FIXED")}
-            className="h-11 rounded-md border border-input bg-background px-3.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+            onValueChange={(v) => setType(v as "PERCENTAGE" | "FIXED")}
           >
-            <option value="PERCENTAGE">درصدی</option>
-            <option value="FIXED">مبلغ ثابت (تومان)</option>
-          </select>
+            <SelectTrigger id="type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PERCENTAGE">درصدی</SelectItem>
+              <SelectItem value="FIXED">مبلغ ثابت (تومان)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="value">مقدار</Label>

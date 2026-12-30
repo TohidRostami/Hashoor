@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ShieldCheck, Truck, RotateCcw } from "lucide-react";
-import { FaInstagram, FaTelegram, FaWhatsapp } from "react-icons/fa";
+import { FaInstagram, FaTelegram } from "react-icons/fa";
 import { Logo, WhiteLogo } from "@/components/shared/logo";
 import { Separator } from "@/components/ui/separator";
 import { siteConfig } from "@/lib/content";
 import { toPersianDigits } from "@/lib/format";
+import { getCategories } from "@/lib/queries/products";
 import { EnamadSeal } from "../shared/enamad-seal";
 import { ZibalTrustSeal } from "../shared/zibal-trust-seal";
 
@@ -14,11 +15,16 @@ const trustItems = [
   { icon: ShieldCheck, label: "پرداخت امن" },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  // Category links in the footer give every page a plain, crawlable path to
+  // the category pages (the header's category menu only renders its links
+  // once it is opened). A database hiccup must not take the footer down.
+  const categories = await getCategories().catch(() => []);
+
   return (
     <footer className="m-4 rounded-3xl bg-[#B59E7D] shadow-lg">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-10 py-12 sm:grid-cols-2 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-10 py-12 md:grid-cols-4 lg:grid-cols-6">
           <div className="col-span-2 flex flex-col items-start gap-4">
             <WhiteLogo />
             <p className="max-w-xs text-sm leading-7 text-white">
@@ -27,24 +33,22 @@ export function SiteFooter() {
             <div className="flex items-center gap-4 pt-1 text-sm">
               <Link
                 href={siteConfig.social.instagram}
+                aria-label={`اینستاگرام ${siteConfig.site.name}`}
+                rel="me noopener"
                 className="text-white underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 <FaInstagram size={30} />
               </Link>
               <Link
                 href={siteConfig.social.telegram}
+                aria-label={`تلگرام ${siteConfig.site.name}`}
+                rel="me noopener"
                 className="text-white underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 <FaTelegram size={30} />
               </Link>
-              <Link
-                href={siteConfig.social.whatsapp}
-                className="text-white underline-offset-4 transition-colors hover:text-foreground hover:underline"
-              >
-                <FaWhatsapp size={30} />
-              </Link>
               <EnamadSeal />
-              <ZibalTrustSeal className="[&_img]:h-auto! [&_img]:max-w-[90px]!" />
+              <ZibalTrustSeal className="[&_img]:h-auto! [&_img]:max-w-[110px]!" />
             </div>
           </div>
 
@@ -65,6 +69,24 @@ export function SiteFooter() {
               </ul>
             </div>
           ))}
+
+          {categories.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-bold text-white">دسته‌بندی‌ها</h3>
+              <ul className="flex flex-col gap-2.5">
+                {categories.map((c) => (
+                  <li key={c.slug}>
+                    <Link
+                      href={`/products/category/${c.slug}`}
+                      className="text-sm text-white transition-colors hover:text-accent"
+                    >
+                      {c.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <Separator />

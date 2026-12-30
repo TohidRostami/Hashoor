@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/shared/product-card";
 import { ProductSearchInput } from "@/components/shop/product-search-input";
 import { MobileProductFilters } from "@/components/shop/mobile-product-filters";
@@ -6,10 +7,10 @@ import { ProductsPagination } from "@/components/shop/products-pagination";
 import {
   getCategories,
   getProducts,
-  DEFAULT_PER_PAGE,
   type SortOption,
 } from "@/lib/queries/products";
 import { buildProductsHref } from "@/lib/product-filters";
+import { listingPage, listingPerPage } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { toPersianDigits } from "@/lib/format";
 import { TransitionLink } from "@/components/shared/transition-link";
@@ -50,16 +51,18 @@ export async function ProductsListing({
 }) {
   const sort = (searchParams.sort as SortOption) ?? "newest";
   const query = searchParams.q ?? "";
-  const page = searchParams.page ? Number(searchParams.page) || 1 : 1;
-  const perPage = searchParams.perPage
-    ? Number(searchParams.perPage) || DEFAULT_PER_PAGE
-    : DEFAULT_PER_PAGE;
+  const page = listingPage(searchParams);
+  const perPage = listingPerPage(searchParams);
 
   const [categories, result] = await Promise.all([
     getCategories(),
     getProducts({ categorySlug, sort, query, page, perPage }),
   ]);
   const { products, totalCount, totalPages, page: currentPage } = result;
+
+  // A page past the end used to quietly show the last page under a second
+  // URL (duplicate content); it is a 404 now.
+  if (page > totalPages) notFound();
 
   // Only the filters that are still query params — category is
   // handled via the path/categorySlug prop instead.

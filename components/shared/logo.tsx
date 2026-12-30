@@ -40,12 +40,9 @@ export function Logo({
 }) {
   return (
     <span className={cn("inline-flex items-center justify-center", className)}>
-      <Image
-        src="/logo.png"
-        alt={siteConfig.site.name}
-        width={40}
-        height={40}
-      />
+      {/* Decorative: the wordmark next to it already says the name, and
+          two identical alt texts would be read out twice. */}
+      <Image src="/logo.png" alt="" width={40} height={40} />
       <Image
         src="/webname.png"
         alt={siteConfig.site.name}

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/content";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "درباره ما",
   description: `داستان برند ${siteConfig.site.name} و فلسفه‌ی طراحی مینیمال پشت آن.`,
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

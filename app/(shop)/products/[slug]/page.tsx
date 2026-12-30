@@ -6,8 +6,16 @@ import { ChevronLeft } from "lucide-react";
 import { ProductCard } from "@/components/shared/product-card";
 import { ProductPurchaseSection } from "@/components/shop/product-purchase-section";
 import { Reveal } from "@/components/shared/reveal";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getProductBySlug, getRelatedProducts } from "@/lib/queries/products";
 import { siteConfig } from "@/lib/content";
+import {
+  absoluteUrl,
+  breadcrumbJsonLd,
+  openGraphFor,
+  toMetaDescription,
+  twitterFor,
+} from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -16,15 +24,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProductBySlug(slug);
   if (!product) return {};
 
+  const title = product.metaTitle || product.name;
+  const description =
+    product.metaDescription?.trim() || toMetaDescription(product.description);
+  const path = `/products/${product.slug}`;
+  const image = product.images[0]
+    ? { url: product.images[0].url, alt: product.images[0].alt ?? product.name }
+    : undefined;
+
+  // openGraph / twitter replace the site-wide ones rather than merging
+  // with them, so everything the pages need is spelled out here.
   return {
-    title: product.metaTitle ?? product.name,
-    description: product.metaDescription ?? product.description.slice(0, 160),
-    alternates: { canonical: `/products/${product.slug}` },
-    openGraph: {
-      title: product.name,
-      description: product.description.slice(0, 160),
-      images: product.images[0] ? [{ url: product.images[0].url }] : undefined,
-    },
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraphFor({ path, title, description, image }),
+    twitter: twitterFor({ title, description, image }),
   };
 }
 
@@ -37,18 +52,23 @@ export default async function ProductDetailPage({ params }: Props) {
   const inStock =
     product.variants.length === 0 || product.variants.some((v) => v.stock > 0);
   const productUrl = `${siteConfig.site.url}/products/${product.slug}`;
-  const categoryUrl = `${siteConfig.site.url}/products/category/${product.category.slug}`;
+
+  const returnDays = 7; // same promise as the returns page and the home page
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
+    "@id": `${productUrl}#product`,
     name: product.name,
-    description: product.description,
+    description: product.description.replace(/\s+/g, " ").trim(),
+    url: productUrl,
+    ...(product.sku ? { sku: product.sku } : {}),
     category: product.category.title,
     // Google's structured-data guidelines recommend both of these for
     // Product rich results — image also enables the image carousel.
-    image: product.images.map((img) => img.url),
+    image: product.images.map((img) => absoluteUrl(img.url)),
     brand: { "@type": "Brand", name: siteConfig.site.name },
+    itemCondition: "https://schema.org/NewCondition",
     offers: {
       "@type": "Offer",
       // Every price in this app is stored/displayed in Toman (see
@@ -63,49 +83,36 @@ export default async function ProductDetailPage({ params }: Props) {
       availability: inStock
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
       url: productUrl,
+      seller: { "@type": "Organization", name: siteConfig.site.name },
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "IR",
+        returnPolicyCategory:
+          "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: returnDays,
+      },
     },
   };
 
   // Mirrors the visible breadcrumb nav below — lets Google show the
   // same breadcrumb trail directly in search results.
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "خانه",
-        item: siteConfig.site.url,
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: product.category.title,
-        item: categoryUrl,
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: product.name,
-        item: productUrl,
-      },
-    ],
-  };
+  const breadcrumb = breadcrumbJsonLd([
+    { name: "خانه", path: "/" },
+    { name: product.category.title, path: `/products/category/${product.category.slug}` },
+    { name: product.name, path: `/products/${product.slug}` },
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      <JsonLd data={jsonLd} />
+      <JsonLd data={breadcrumb} />
 
-      <nav className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <nav
+        aria-label="مسیر صفحه"
+        className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground"
+      >
         <Link href="/" className="transition-colors hover:text-foreground">
           خانه
         </Link>

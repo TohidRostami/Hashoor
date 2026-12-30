@@ -6,11 +6,13 @@
 # haashor.ir با ریدایرکت دائمی (۳۰۱) به همون آدرس هدایت می‌شه — طبق
 # تصمیمی که برای جلوگیری از محتوای تکراری نزد گوگل گرفتیم.
 
-http://haashor.ir, http://www.haashor.ir {
+# www.haashor.com هم همین‌طور: قبلاً عیناً همان سایت را سرو می‌کرد (محتوای
+# تکراری برای گوگل)؛ حالا ۳۰۱ به آدرس اصلی است.
+http://haashor.ir, http://www.haashor.ir, http://www.haashor.com {
     redir https://haashor.com{uri} permanent
 }
 
-http://haashor.com, http://www.haashor.com {
+http://haashor.com {
     reverse_proxy app:3000
     encode gzip
     header {

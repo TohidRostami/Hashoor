@@ -126,7 +126,7 @@ export function ProductGallery({
                     : "border-transparent opacity-70 hover:border-border hover:opacity-100"
                 )}
               >
-                <Image src={image.url} alt="preview-picture" fill sizes="80px" className="object-contain" />
+                <Image src={image.url} alt="" fill sizes="80px" className="object-contain" />
               </button>
             ))}
           </div>

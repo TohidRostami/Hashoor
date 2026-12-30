@@ -40,7 +40,6 @@ export function AdminUsersPerPageSelect({ value }: { value: number }) {
           size="sm"
           aria-label="تعداد کاربر در صفحه"
           className="w-20 text-right text-xs"
-          dir="rtl"
         >
           <SelectValue />
         </SelectTrigger>
@@ -49,7 +48,7 @@ export function AdminUsersPerPageSelect({ value }: { value: number }) {
             <SelectItem
               key={n}
               value={String(n)}
-              className="justify-end text-right text-xs"
+              className="text-xs"
             >
               <span>{toPersianDigits(n)}</span>
             </SelectItem>
