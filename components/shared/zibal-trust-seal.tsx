@@ -5,24 +5,34 @@ import { useEffect, useRef } from "react";
 // Zibal trust seal (نشان اعتماد زیبال) for the footer.
 //
 // The snippet Zibal gives is a <script> that draws the seal where the script
-// sits, inside <div id="zibal">. Here the script tag is created inside that div
-// on mount, so the seal always lands in the div, however Zibal's script looks
-// for its place, and it comes back when the footer is mounted again.
+// sits, inside <div id="zibal">. next/script would move the tag to the end of
+// <body>, away from that div. So the script tag is created inside the div on
+// mount instead; the seal then always lands in the div, and it comes back when
+// the footer is mounted again.
 //
-// Keep `integrity` and `crossOrigin` exactly as Zibal gives them: with them the
-// browser runs only Zibal's untouched script. The seal is valid only on the
-// website registered for the gateway, so it stays empty on localhost.
+// Keep SEAL_ID's script URL, `integrity` and `crossOrigin` exactly as Zibal's
+// panel gives them (Developers tab → «نشان اعتماد زیبال»): with them the
+// browser runs only Zibal's untouched script. If Zibal ever publishes a new
+// version of the script, the hash changes, the browser silently refuses the
+// old one and the seal disappears — copy the new `integrity` from the panel.
 //
-// zibal.ir is allowed in the Content-Security-Policy in next.config.ts.
+// The seal is valid only on the website registered for the gateway, so it
+// stays empty on localhost.
+//
+// zibal.ir must be allowed in `script-src` of the Content-Security-Policy in
+// next.config.ts (images from https: are already allowed there).
 const SEAL_ID = "rslXZm-UQm9OkeClX_PZOg";
 const INTEGRITY =
   "sha384-jXlaiy/Bsd7yaQjn3w/hIjhgGbG6mfLE0aGbMpoIhJHqO/wcm70+ZPHftRioLPF9";
 
 export function ZibalTrustSeal({
   sealId = SEAL_ID,
+  theme = "light",
   className,
 }: {
   sealId?: string;
+  /** "dark" asks Zibal for the dark-mode artwork (`&theme=dark`). */
+  theme?: "light" | "dark";
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -33,12 +43,14 @@ export function ZibalTrustSeal({
     if (started.current || !box.current) return;
     started.current = true;
     const script = document.createElement("script");
-    script.src = `https://zibal.ir/trust/scripts/zibal-trust-v5.js?id=${encodeURIComponent(sealId)}`;
+    script.src =
+      `https://zibal.ir/trust/scripts/zibal-trust-v5.js?id=${encodeURIComponent(sealId)}` +
+      (theme === "dark" ? "&theme=dark" : "");
     script.integrity = INTEGRITY;
     script.crossOrigin = "anonymous";
     script.type = "text/javascript";
     box.current.appendChild(script);
-  }, [sealId]);
+  }, [sealId, theme]);
 
   return <div id="zibal" ref={box} className={className} />;
 }

@@ -44,7 +44,7 @@ export function SiteFooter() {
                 <FaWhatsapp size={30} />
               </Link>
               <EnamadSeal />
-              <ZibalTrustSeal />
+              <ZibalTrustSeal className="[&_img]:h-auto! [&_img]:max-w-[90px]!" />
             </div>
           </div>
 

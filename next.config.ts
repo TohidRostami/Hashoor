@@ -21,6 +21,7 @@ const securityHeaders = [
       // 'unsafe-inline' is only for the JSON-LD <script> tags on product
       // pages; tighten this to a nonce-based policy if that script is
       // ever removed.
+      "script-src 'self' 'unsafe-inline' https://zibal.ir",
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
